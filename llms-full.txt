@@ -6,15 +6,15 @@ Every page starts with a line "Source:". Links lead to the same pages on GitHub;
 - Line 352, docs/guide.md: Guide. Install; The first block; The parent; Limits; Grid; Proportions; Size of the content; Active block; What is inside the block; Touch; Next
 - Line 484, docs/api.md: API. Props; Events; Methods; Slot; CSS classes; CSS variables; `useDragResize()`; Types
 - Line 1154, docs/accessibility.md: Accessibility. Keyboard; Screen readers; Size of the press area; What is checked; What your application has to add
-- Line 1252, docs/recipes/action-button-outside.md: Action button outside the block
-- Line 1320, docs/recipes/controlled-position.md: Position from code, undo and saving
-- Line 1401, docs/recipes/dashboard-widgets-on-grid.md: Dashboard widgets on a grid
-- Line 1500, docs/recipes/image-crop-box.md: Image crop box
-- Line 1591, docs/recipes/nuxt.md: Nuxt
-- Line 1627, docs/recipes/signature-on-document.md: Signature on a document
-- Line 1702, docs/recipes/window-with-title-bar.md: Window with a title bar
-- Line 1789, docs/recipes/zoomable-canvas.md: Zoomable canvas
-- Line 1860, MIGRATION.md: Migration to 3.0. From 1.x (Vue 2); From 2.x (Vue 3); Coming from a fork or from `vue-drag-resize/src`; What behaves differently
+- Line 1254, docs/recipes/action-button-outside.md: Action button outside the block
+- Line 1322, docs/recipes/controlled-position.md: Position from code, undo and saving
+- Line 1403, docs/recipes/dashboard-widgets-on-grid.md: Dashboard widgets on a grid
+- Line 1502, docs/recipes/image-crop-box.md: Image crop box
+- Line 1593, docs/recipes/nuxt.md: Nuxt
+- Line 1629, docs/recipes/signature-on-document.md: Signature on a document
+- Line 1704, docs/recipes/window-with-title-bar.md: Window with a title bar
+- Line 1791, docs/recipes/zoomable-canvas.md: Zoomable canvas
+- Line 1862, MIGRATION.md: Migration to 3.0. From 1.x (Vue 2); From 2.x (Vue 3); Coming from a fork or from `vue-drag-resize/src`; What behaves differently
 
 ---
 
@@ -1199,7 +1199,9 @@ By tests in a simulated browser: every key in the table, the limits, the grid, t
 
 By tests in desktop Chrome: Tab, arrows on the block and on a handle, Escape, the text for screen readers, the press areas of a 50 × 50 block, dragging with an emulated finger.
 
-**Not checked yet:** real screen readers (VoiceOver, NVDA), a real phone, Safari and Firefox. Some screen readers use the arrow keys themselves until the user turns this mode off. If something does not work for you, [tell us](https://github.com/Bold-Friday/vue-drag-resize/issues).
+By a script in desktop Firefox 162 on macOS: Tab to the block and to its first handle, arrows and Shift + arrows on the block and on a handle, Escape, the announcement text, dragging with a mouse and with touch sent by the script.
+
+**Not checked yet:** real screen readers (VoiceOver, NVDA), a real phone, a pen, Safari. Some screen readers use the arrow keys themselves until the user turns this mode off. If something does not work for you, [tell us](https://github.com/Bold-Friday/vue-drag-resize/issues).
 
 ## What your application has to add
 
