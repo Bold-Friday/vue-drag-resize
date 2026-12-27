@@ -4,7 +4,7 @@ Bug reports, ideas and pull requests are welcome. Questions go to [Discussions](
 
 ## Run the project
 
-You need Node 22 or 24.
+You need Node 22.22.2 or newer in the 22 line, 24.15.0 or newer in the 24 line, or 26 and later. The tools in `package-lock.json` do not support older ones.
 
 ```bash
 npm ci

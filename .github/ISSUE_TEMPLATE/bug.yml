@@ -27,19 +27,18 @@ body:
     id: example
     attributes:
       label: Link to an example
-      description: The smallest page where it can be seen, for example on https://play.vuejs.org or StackBlitz. Without it we may not be able to repeat the bug.
-    validations:
-      required: true
+      description: The smallest page where it can be seen, for example on https://play.vuejs.org or StackBlitz. If there is nothing to show on a page (the installation or the build fails), give the steps and the output of the command below.
   - type: textarea
     id: expected
     attributes:
       label: What did you do, and what did you expect?
+      description: Without a link to an example, write every step from an empty project. Without either of them we cannot repeat the bug.
     validations:
       required: true
   - type: textarea
     id: actual
     attributes:
       label: What happened?
-      description: With the text of the error, if there is one.
+      description: With the text of the error or the output of the command, if there is one.
     validations:
       required: true
