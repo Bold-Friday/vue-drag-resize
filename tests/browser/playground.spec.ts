@@ -207,6 +207,8 @@ test.describe('touch', () => {
       await send('touchStart', [{ x, y }]);
       for (let i = 1; i <= 8; i++) await send('touchMove', [{ x: x + (dx * i) / 8, y: y + (dy * i) / 8 }]);
       await send('touchEnd', []);
+      // Chrome on Linux sends no click for a tap in the same moment after a swipe, on a page without the library too.
+      await page.waitForTimeout(500);
     };
     const scroll = () => page.evaluate(() => scrollY);
 
