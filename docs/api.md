@@ -420,6 +420,8 @@ If the block is removed before your application has answered to an arrow key, Es
 
 If a side is `'auto'` and the text has wrapped in the same frame as the release, `rect` still has the old size of that side. When you need the exact one, read it from the page after the update: `await nextTick()`, and then `offsetHeight` of the block.
 
+After an arrow key, Escape and `cancel()` the content is measured again before the end event, but not more than twice. If the size depends on the position, for example the text shows `x`, and `parentLimitation` has moved the block twice, `rect` of `resizestop` or `dragstop` can have the size from before the second move. The position is right. When you need the size too, read it from the page in the same way.
+
 ```html
 <VueDragResize @resizestop="(rect) => save(rect)" />
 ```

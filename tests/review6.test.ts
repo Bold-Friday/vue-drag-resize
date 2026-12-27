@@ -1,9 +1,7 @@
 /**
  * Mistakes that were found in the sixth review of the code before the stable 3.0. W01-W05 are their numbers in that review.
  *
- * W01 is fixed. The others are not, so their tests are marked `it.fails`: each describes the right behavior and has to fail
- * for now. When the mistake is fixed, the marked test turns red. Then change `it.fails` to `it`.
- * R4 is the piece of work for 3.0.0-rc.1 that they wait for.
+ * W03 is not changed: the limit of two measurements stays, and its test describes it.
  */
 import { describe, expect, it, vi } from 'vitest';
 import { h, nextTick, ref } from 'vue';
@@ -200,8 +198,8 @@ describe('blocks with an `auto` size', () => {
   }
 });
 
-describe('waits for R4, keyboard and cancel', () => {
-  it.fails('W02: an arrow key that was put off does not change a newer position from a plain prop', async () => {
+describe('keyboard and cancel', () => {
+  it('W02: an arrow key that was put off does not change a newer position from a plain prop', async () => {
     const b = mountBlock({ isActive: true, x: 0 });
     b.el.focus();
     press(b.el);
@@ -211,8 +209,16 @@ describe('waits for R4, keyboard and cancel', () => {
     expect([b.props.x, b.box()[0]]).toEqual([300, 300]);
   });
 
-  // The limit of two measurements stays. R4 describes it in docs/api.md and writes this test again.
-  it.fails('W03: the end of a step after two corrections of `auto` has the real width', async () => {
+  it('W02: a result saved in a plain prop is not a new position, so every key is a step', async () => {
+    const b = mountBlock({ isActive: true, x: 0 });
+    b.props.onDragstop = (rect: DragResizeRect) => (b.props.x = rect.left);
+    for (let i = 0; i < 3; i++) press(b.el);
+    await drain();
+    expect(b.sent('dragstop')).toHaveLength(3);
+  });
+
+  // Described in docs/api.md. Without the limit a text that shows its own place could put off the end event for ever.
+  it('W03: the end of a step after two corrections of `auto` has the last measured width, not the one on the page', async () => {
     layout.content.w = 20;
     const b = mountBlock({ isActive: true, x: 99, w: 'auto', parentLimitation: true, parentW: 120 });
     models(b.props, 'x');
@@ -231,10 +237,15 @@ describe('waits for R4, keyboard and cancel', () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(b.sent('dragstop')).toHaveLength(1);
     const stop = b.sent('dragstop')[0]![0] as DragResizeRect;
-    expect([stop.left, stop.width]).toEqual([b.box()[0], content.offsetWidth]);
+    expect([stop.left, stop.width]).toEqual([80, 40]);
+    // The place is right, and it stays when the observer reports the new width.
+    expect(content.offsetWidth).toBe(20);
+    await resizeContent(20, 40);
+    await drain();
+    expect([b.box()[0], b.props.x, b.sent('dragstop').length]).toEqual([80, 80, 1]);
   });
 
-  it.fails('W04: after a cancelled step an `auto` block returns to its place when the parent has room again', async () => {
+  it('W04: after a cancelled step an `auto` block returns to its place when the parent has room again', async () => {
     const b = mountBlock({ isActive: true, x: 380, w: 'auto', parentLimitation: true });
     models(b.props, 'x');
     await drain();
@@ -250,7 +261,60 @@ describe('waits for R4, keyboard and cancel', () => {
     expect([b.box()[0], b.props.x]).toEqual([380, 380]);
   });
 
-  it.fails('W05: the timer of the keyboard does not announce a position in the middle of a drag with the mouse', async () => {
+  it('W04: the same after `cancel()` of a resize, for a block with a size in pixels', async () => {
+    const b = mountBlock({ isActive: true, x: 380, w: 120, parentLimitation: true });
+    models(b.props, 'x', 'w');
+    await drain();
+    await resizeParent(100, 400);
+    await drain();
+    expect(b.box().slice(0, 3)).toEqual([0, 0, 100]);
+    pointer(b.handle('mr'), 'pointerdown');
+    pointer(document.body, 'pointermove', -30);
+    b.vm.cancel();
+    pointer(document.body, 'pointerup', -30);
+    await drain();
+    expect(b.box().slice(0, 3)).toEqual([0, 0, 100]);
+    await resizeParent(500, 400);
+    await drain();
+    expect([b.box()[0], b.box()[2], b.props.x, b.props.w]).toEqual([380, 120, 380, 120]);
+  });
+
+  it('W04: when the limits are switched off during a drag, a cancel returns the block to where it was seen', async () => {
+    const b = mountBlock({ isActive: true, x: 380, w: 120, parentLimitation: true });
+    models(b.props, 'x');
+    await resizeParent(420, 400);
+    await drain();
+    pointer(b.el, 'pointerdown');
+    pointer(document.body, 'pointermove', -30);
+    b.props.parentLimitation = false;
+    await drain();
+    b.vm.cancel();
+    pointer(document.body, 'pointerup', -30);
+    await drain();
+    expect([b.box()[0], b.props.x]).toEqual([300, 300]);
+  });
+
+  it('W04: room that comes back during the drag is used at the cancel, by an `auto` block at the next change of the limits', async () => {
+    for (const w of [120, 'auto']) {
+      const b = mountBlock({ isActive: true, x: 380, w, parentLimitation: true });
+      models(b.props, 'x');
+      await resizeParent(420, 400);
+      await drain();
+      pointer(b.el, 'pointerdown');
+      pointer(document.body, 'pointermove', -30);
+      await resizeParent(510, 400);
+      b.vm.cancel();
+      pointer(document.body, 'pointerup', -30);
+      await drain();
+      expect(b.box()[0]).toBe(w === 'auto' ? 300 : 380);
+      await resizeParent(500, 400);
+      await drain();
+      expect([b.box()[0], b.props.x]).toEqual([380, 380]);
+      b.wrapper.unmount();
+    }
+  });
+
+  it('W05: the timer of the keyboard does not announce a position in the middle of a drag with the mouse', async () => {
     const said: number[] = [];
     const b = mountBlock({
       isActive: true,

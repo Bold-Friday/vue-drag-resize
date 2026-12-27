@@ -131,14 +131,17 @@ function pointOf(event: PointerEvent): Point {
 /** Position and size, and which sides take the size of the content. */
 interface Snapshot {
   rect: Rect;
+  /** What was asked for before the limits, if it is not `rect`. */
+  wanted?: Rect;
   auto: { w: boolean; h: boolean };
 }
 
 /** `base` with the given sides of `other`. */
-function withSides(base: Snapshot, sides: Side[], other: Snapshot): Snapshot {
-  const next = { rect: { ...base.rect }, auto: { ...base.auto } };
+function withSides(base: Snapshot, sides: Side[], other: Snapshot): Required<Snapshot> {
+  const next = { rect: { ...base.rect }, wanted: { ...(base.wanted ?? base.rect) }, auto: { ...base.auto } };
   for (const side of sides) {
     next.rect[side] = other.rect[side];
+    next.wanted[side] = (other.wanted ?? other.rect)[side];
     if (side === 'w' || side === 'h') next.auto[side] = other.auto[side];
   }
   return next;
@@ -309,6 +312,8 @@ export function useDragResize(
 
   /** What was sent, but the owner has kept another value. It is not told the same again until something changes. */
   const refused: Partial<Record<Side, number | 'auto'>> = {};
+  /** What the last end event has told. */
+  let ended: Partial<Rect> = {};
   /** The last size of the content while it was `auto`. */
   const measured = { w: 0, h: 0 };
   /** Where the limits have put an `auto` block. It stays there when its content gets smaller, until the limits change. */
@@ -355,7 +360,7 @@ export function useDragResize(
   }
 
   function snapshot(): Snapshot {
-    return { rect: rect.value, auto: { ...auto } };
+    return { rect: rect.value, wanted, auto: { ...auto } };
   }
 
   function isAuto(side: Side, state: Snapshot['auto'] = auto): boolean {
@@ -456,11 +461,11 @@ export function useDragResize(
   /** Changes only the given sides. */
   function apply(sides: Side[], next: Snapshot, show = settle) {
     const merged = withSides({ rect: wanted, auto }, sides, next);
-    wanted = merged.rect;
+    wanted = opt('parentLimitation') ? merged.wanted : merged.rect;
     Object.assign(auto, merged.auto);
     for (const side of sides) {
       refused[side] = undefined;
-      if (side === 'x' || side === 'y') delete held[side];
+      if (side === 'x' || side === 'y') held[side] = next.rect[side];
     }
     show();
   }
@@ -496,9 +501,14 @@ export function useDragResize(
     () => SIDES.map(sideProp),
     (now, before) => {
       const changed = SIDES.filter((_, i) => !Object.is(now[i], before[i]));
-      if (takeProps(changed)) settleCommand();
+      const plain = changed.filter((side) => !isControlled(side));
+      if (takeProps(changed)) {
+        // A command from code, like `moveTo()`. The result of the last gesture, saved by its listener, is not one.
+        if (plain.some((side) => sideProp(side) !== Math.round(ended[side]!))) turn.input++;
+        settleCommand();
+      }
       // Our own number saved in a plain prop. The content may show it, and the observer may miss the change, see `measureLater`.
-      else if ((auto.w || auto.h) && !changed.every(isControlled)) measureLater();
+      else if (plain.length && (auto.w || auto.h)) measureLater();
     },
   );
 
@@ -574,6 +584,7 @@ export function useDragResize(
     if (g.kind === 'drag') isDragging.value = true;
     else isResizing.value = true;
     if (g.pointer) {
+      clearTimeout(announceTimer); // it would tell a place in the middle of the drag
       const { target, id } = g.pointer;
       unlockSelection = lockSelection(target.ownerDocument);
       try {
@@ -618,6 +629,7 @@ export function useDragResize(
     const send = () => {
       sendStop = null;
       turn.stop++;
+      ended = rect.value;
       if (g.kind === 'drag') emit('dragstop', outerRect(), event);
       else emit('resizestop', outerRect(), event);
     };

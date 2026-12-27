@@ -5,16 +5,16 @@ Every page starts with a line "Source:". Links lead to the same pages on GitHub;
 - Line 21, README.md: vue-drag-resize. Example; What the component needs; Props; Events; Methods; Keyboard; Styles; Nuxt and other server rendering; Without a build step; Your own markup: `useDragResize()`; Questions; Recipes; Moving from 1.x or 2.x; Contributing; License
 - Line 354, docs/guide.md: Guide. Install; The first block; The parent; Limits; Grid; Proportions; Size of the content; Active block; What is inside the block; Touch; Next
 - Line 487, docs/api.md: API. Props; Events; Methods; Slot; CSS classes; CSS variables; `useDragResize()`; Types
-- Line 1161, docs/accessibility.md: Accessibility. Keyboard; Screen readers; Size of the press area; What is checked; What your application has to add
-- Line 1261, docs/recipes/action-button-outside.md: Action button outside the block
-- Line 1329, docs/recipes/controlled-position.md: Position from code, undo and saving
-- Line 1410, docs/recipes/dashboard-widgets-on-grid.md: Dashboard widgets on a grid
-- Line 1509, docs/recipes/image-crop-box.md: Image crop box
-- Line 1600, docs/recipes/nuxt.md: Nuxt
-- Line 1636, docs/recipes/signature-on-document.md: Signature on a document
-- Line 1711, docs/recipes/window-with-title-bar.md: Window with a title bar
-- Line 1798, docs/recipes/zoomable-canvas.md: Zoomable canvas
-- Line 1869, MIGRATION.md: Migration to 3.0. From 1.x (Vue 2); From 2.x (Vue 3); Coming from a fork or from `vue-drag-resize/src`; What behaves differently
+- Line 1163, docs/accessibility.md: Accessibility. Keyboard; Screen readers; Size of the press area; What is checked; What your application has to add
+- Line 1263, docs/recipes/action-button-outside.md: Action button outside the block
+- Line 1331, docs/recipes/controlled-position.md: Position from code, undo and saving
+- Line 1412, docs/recipes/dashboard-widgets-on-grid.md: Dashboard widgets on a grid
+- Line 1511, docs/recipes/image-crop-box.md: Image crop box
+- Line 1602, docs/recipes/nuxt.md: Nuxt
+- Line 1638, docs/recipes/signature-on-document.md: Signature on a document
+- Line 1713, docs/recipes/window-with-title-bar.md: Window with a title bar
+- Line 1800, docs/recipes/zoomable-canvas.md: Zoomable canvas
+- Line 1871, MIGRATION.md: Migration to 3.0. From 1.x (Vue 2); From 2.x (Vue 3); Coming from a fork or from `vue-drag-resize/src`; What behaves differently
 
 ---
 
@@ -905,6 +905,8 @@ If the block is removed before your application has answered to an arrow key, Es
 `(rect, event)`. The resize is over or was cancelled.
 
 If a side is `'auto'` and the text has wrapped in the same frame as the release, `rect` still has the old size of that side. When you need the exact one, read it from the page after the update: `await nextTick()`, and then `offsetHeight` of the block.
+
+After an arrow key, Escape and `cancel()` the content is measured again before the end event, but not more than twice. If the size depends on the position, for example the text shows `x`, and `parentLimitation` has moved the block twice, `rect` of `resizestop` or `dragstop` can have the size from before the second move. The position is right. When you need the size too, read it from the page in the same way.
 
 ```html
 <VueDragResize @resizestop="(rect) => save(rect)" />

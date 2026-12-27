@@ -9,7 +9,7 @@ A Vue 3 component for blocks that can be dragged and resized. No dependencies ex
 Rules:
 
 - A change in behavior needs a test that fails without it. happy-dom has no layout: check presses and sizes in `tests/browser/`.
-- `it.fails` in `tests/review6.test.ts` marks a known mistake. When you have fixed it, change it to `it`.
+- A test marked `it.fails` describes a known mistake. When you have fixed it, change it to `it`.
 - Names of props, events and CSS classes do not change. Do not add old paths such as `./src` to `exports`.
 - The code in the documentation comes from `examples/`. After a change there or in any `.md` run `npm run docs:llms`.
 - Do not edit `llms-full.txt` and `demo/public/llms*.txt` by hand.
