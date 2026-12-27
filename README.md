@@ -12,7 +12,7 @@ Drag and resize any block in Vue 3. Mouse, touch and keyboard, written in TypeSc
 | Your project | Version | Install |
 | --- | --- | --- |
 | Vue 3.3 or newer, below 4 | 3.x | `npm i vue-drag-resize@next` |
-| Vue 2 | 1.5.4, frozen | `npm i vue-drag-resize@vue2` |
+| Vue 2 | 1.5.5, frozen | `npm i vue-drag-resize@vue2` |
 | Already on 2.x | 3.x, the same prop and event names | Vue 3.3 or newer first, then `npm i vue-drag-resize@next`, then read [MIGRATION.md](MIGRATION.md) |
 
 ```bash
@@ -22,7 +22,7 @@ npm i vue-drag-resize@next
 Install 3.x from npm. Installing it straight from Git is not supported: the repository does not contain the built files.
 
 <!-- rc -->
-3.0 is a release candidate; plain `npm i vue-drag-resize` still installs 1.5.4 for Vue 2.
+3.0 is a release candidate; plain `npm i vue-drag-resize` still installs 1.5.5 for Vue 2.
 
 > **Warning:** plain `npm i vue-drag-resize` will install 3.x no earlier than 2027-01-11, at least 14 days after the release candidate. Projects on Vue 2 should write `vue-drag-resize@vue2` or `^1.5.4`.
 <!-- /rc -->

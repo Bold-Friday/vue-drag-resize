@@ -27,7 +27,7 @@ Drag and resize any block in Vue 3. Mouse, touch and keyboard, written in TypeSc
 | Your project | Version | Install |
 | --- | --- | --- |
 | Vue 3.3 or newer, below 4 | 3.x | `npm i vue-drag-resize@next` |
-| Vue 2 | 1.5.4, frozen | `npm i vue-drag-resize@vue2` |
+| Vue 2 | 1.5.5, frozen | `npm i vue-drag-resize@vue2` |
 | Already on 2.x | 3.x, the same prop and event names | Vue 3.3 or newer first, then `npm i vue-drag-resize@next`, then read [MIGRATION.md](https://github.com/Bold-Friday/vue-drag-resize/blob/main/MIGRATION.md) |
 
 ```bash
@@ -36,7 +36,7 @@ npm i vue-drag-resize@next
 
 Install 3.x from npm. Installing it straight from Git is not supported: the repository does not contain the built files.
 
-3.0 is a release candidate; plain `npm i vue-drag-resize` still installs 1.5.4 for Vue 2.
+3.0 is a release candidate; plain `npm i vue-drag-resize` still installs 1.5.5 for Vue 2.
 
 > **Warning:** plain `npm i vue-drag-resize` will install 3.x no earlier than 2027-01-11, at least 14 days after the release candidate. Projects on Vue 2 should write `vue-drag-resize@vue2` or `^1.5.4`.
 
@@ -363,9 +363,9 @@ How to put the first block on a page and what the main settings do. Every prop, 
 npm i vue-drag-resize@next
 ```
 
-You need Vue 3.3 or newer, below 4. For Vue 2 there is the frozen version 1.5.4: `npm i vue-drag-resize@vue2`.
+You need Vue 3.3 or newer, below 4. For Vue 2 there is the frozen version 1.5.5: `npm i vue-drag-resize@vue2`.
 
-3.0 is a release candidate; plain `npm i vue-drag-resize` still installs 1.5.4 for Vue 2.
+3.0 is a release candidate; plain `npm i vue-drag-resize` still installs 1.5.5 for Vue 2.
 
 The types and the styles are inside the package. There is nothing else to install or import in a usual Vite project. For server rendering read the [Nuxt recipe](https://github.com/Bold-Friday/vue-drag-resize/blob/main/docs/recipes/nuxt.md).
 
@@ -1876,7 +1876,7 @@ npm i vue-drag-resize@next
 | Your Vue | Version of vue-drag-resize | Install |
 | --- | --- | --- |
 | 3.3 or newer, below 4 | 3.x | `npm i vue-drag-resize@next` |
-| 2.x | 1.5.4, frozen | `npm i vue-drag-resize@vue2` |
+| 2.x | 1.5.5, frozen | `npm i vue-drag-resize@vue2` |
 
 - [From 1.x (Vue 2)](#from-1x-vue-2)
 - [From 2.x (Vue 3)](#from-2x-vue-3)

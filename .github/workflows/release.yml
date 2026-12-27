@@ -19,7 +19,7 @@ permissions:
 
 env:
   # The version behind plain `npm i vue-drag-resize`. Change it on the day `latest` moves to 3.x.
-  EXPECTED_LATEST: '1.5.4'
+  EXPECTED_LATEST: '1.5.5'
   # Gets the package.json from the archive. Two jobs run it.
   CHECK_MANIFEST: |
     const assert = require('node:assert/strict');

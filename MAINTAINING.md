@@ -52,7 +52,7 @@ After the approval:
 npm view vue-drag-resize dist-tags --json
 ```
 
-`next` must be the version that you have approved, and `latest` must still be `1.5.4` (after the switch day, the last stable version).
+`next` must be the version that you have approved, and `latest` must still be `1.5.5` (after the switch day, the last stable version).
 
 If the job `stage` fails, look into "Staged Packages" before you run it again: the version may be in the queue already.
 
@@ -108,7 +108,7 @@ The last command must print nothing.
 By hand:
 
 - before the release: in `CHANGELOG.md` write the date instead of "(not released yet)";
-- after `latest` has moved: in `.github/workflows/release.yml` change `EXPECTED_LATEST` from `1.5.4` to `3.0.0`.
+- after `latest` has moved: in `.github/workflows/release.yml` change `EXPECTED_LATEST` from `1.5.5` to `3.0.0`.
 
 ## Address of the demo
 

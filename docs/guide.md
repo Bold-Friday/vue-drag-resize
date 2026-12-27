@@ -8,10 +8,10 @@ How to put the first block on a page and what the main settings do. Every prop, 
 npm i vue-drag-resize@next
 ```
 
-You need Vue 3.3 or newer, below 4. For Vue 2 there is the frozen version 1.5.4: `npm i vue-drag-resize@vue2`.
+You need Vue 3.3 or newer, below 4. For Vue 2 there is the frozen version 1.5.5: `npm i vue-drag-resize@vue2`.
 
 <!-- rc -->
-3.0 is a release candidate; plain `npm i vue-drag-resize` still installs 1.5.4 for Vue 2.
+3.0 is a release candidate; plain `npm i vue-drag-resize` still installs 1.5.5 for Vue 2.
 <!-- /rc -->
 
 The types and the styles are inside the package. There is nothing else to install or import in a usual Vite project. For server rendering read the [Nuxt recipe](recipes/nuxt.md).

@@ -3,13 +3,13 @@
 > Vue 3 component for draggable and resizable blocks: mouse, touch and keyboard, TypeScript types included, no dependencies except Vue.
 
 - Vue 3.3 or newer, below 4 → 3.x: `npm i vue-drag-resize@next`
-- Vue 2 → 1.x (1.5.4, frozen): `npm i vue-drag-resize@vue2`
+- Vue 2 → 1.x (1.5.5, frozen): `npm i vue-drag-resize@vue2`
 - Import: `import VueDragResize from 'vue-drag-resize'`. The styles are added by themselves; for server rendering also import `vue-drag-resize/style.css`.
 - The parent of the block needs `position: relative` and a size of its own.
 - A listener of `update:x` next to `:x` is the same as `v-model:x`: the block takes your value after every step. To save the position once, listen only to `dragstop`.
 
 <!-- rc -->
-3.0 is a release candidate; plain `npm i vue-drag-resize` still installs 1.5.4 for Vue 2.
+3.0 is a release candidate; plain `npm i vue-drag-resize` still installs 1.5.5 for Vue 2.
 <!-- /rc -->
 
 ## Documentation

@@ -9,7 +9,7 @@ npm i vue-drag-resize@next
 | Your Vue | Version of vue-drag-resize | Install |
 | --- | --- | --- |
 | 3.3 or newer, below 4 | 3.x | `npm i vue-drag-resize@next` |
-| 2.x | 1.5.4, frozen | `npm i vue-drag-resize@vue2` |
+| 2.x | 1.5.5, frozen | `npm i vue-drag-resize@vue2` |
 
 - [From 1.x (Vue 2)](#from-1x-vue-2)
 - [From 2.x (Vue 3)](#from-2x-vue-3)

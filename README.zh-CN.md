@@ -11,11 +11,11 @@
 | 你的项目 | 版本 | 安装 |
 | --- | --- | --- |
 | Vue 3.3 及以上，低于 4 | 3.x | `npm i vue-drag-resize@next` |
-| Vue 2 | 1.5.4（不再更新） | `npm i vue-drag-resize@vue2` |
+| Vue 2 | 1.5.5（不再更新） | `npm i vue-drag-resize@vue2` |
 | 已在使用 2.x | 3.x，属性名和事件名不变 | 先将 Vue 升级到 3.3 或以上，再运行 `npm i vue-drag-resize@next`，然后阅读 [MIGRATION.md](MIGRATION.md) |
 
 <!-- rc -->
-3.0 目前是候选版本（release candidate）。不带标签的 `npm i vue-drag-resize` 仍然安装用于 Vue 2 的 1.5.4。
+3.0 目前是候选版本（release candidate）。不带标签的 `npm i vue-drag-resize` 仍然安装用于 Vue 2 的 1.5.5。
 
 > **注意：** 不带标签的安装命令最早将于 2027-01-11 改为安装 3.x。Vue 2 项目请写明 `vue-drag-resize@vue2` 或 `^1.5.4`。
 <!-- /rc -->
