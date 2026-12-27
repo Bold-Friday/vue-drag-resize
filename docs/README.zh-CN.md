@@ -2,11 +2,43 @@
 
 # vue-drag-resize
 
+在 Vue 3 中拖拽和缩放任意块。支持鼠标、触摸和键盘。
+
+<p><img src="https://raw.githubusercontent.com/Bold-Friday/vue-drag-resize/main/docs/images/demo.gif" width="626" alt="演示录屏：海报上有一张宾客名单卡片。点击 Add one 按钮，名单从 12 人变为 13 人；再按住同一个按钮拖动卡片，仍为 13 人；最后拖动卡片的一角将其放大。"></p>
+
+点击 **Add one**：名单变为 13 人。按住同一个按钮拖动卡片：仍为 13 人。
+
+**[在线演示](https://boldfriday.com/vue-drag-resize/)** · [入门指南](guide.md) · [API](api.md) · [示例](recipes)（英文）
+
+## 安装
+
+```bash
+npm i vue-drag-resize@next
+```
+
+仍在使用 Vue 2？`npm i vue-drag-resize@vue2` · [所有版本](#版本)
+
+<!-- example: minimal.vue -->
+```vue
+<script setup>
+import VueDragResize from 'vue-drag-resize';
+</script>
+
+<template>
+  <div style="position: relative;
+              height: 180px">
+    <VueDragResize isActive :w="160" :h="80">
+      Drag me
+    </VueDragResize>
+  </div>
+</template>
+```
+
+由独立设计工作室 [Bold Friday](https://boldfriday.com/en/) 开发和维护。我们设计品牌形象，开发网站和 Web 应用。
+
 > 本页为机器翻译，检查日期：2026-12-27。如与英文版不一致，以[英文版](../README.md)为准。
 
-适用于 Vue 3 的拖拽与缩放组件。支持鼠标、触摸和键盘，使用 TypeScript 编写，除 Vue 外无依赖。
-
-## 选择版本
+## 版本
 
 | 你的项目 | 版本 | 安装 |
 | --- | --- | --- |
@@ -20,11 +52,9 @@
 > **注意：** 不带标签的安装命令最早将于 2027-01-11 改为安装 3.x。Vue 2 项目请写明 `vue-drag-resize@vue2` 或 `^1.5.4`。
 <!-- /rc -->
 
-[在线演示](https://boldfriday.com/vue-drag-resize/)
+## 使用 `v-model`
 
-## 示例
-
-父元素必须有自己的尺寸，并设置 `position: relative`。样式会自动加入页面。
+位置和尺寸会同步到你自己的数据中。父元素必须有自己的尺寸，并设置 `position: relative`。类型已包含在包中，样式会自动加入页面，除 Vue 外无依赖。
 
 <!-- example: basic.vue -->
 ```vue

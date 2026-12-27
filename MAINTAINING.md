@@ -7,6 +7,7 @@ For the people who release the library and keep the repository. How to run the p
 - [Day of the release candidate](#day-of-the-release-candidate)
 - [Switch day](#switch-day)
 - [Address of the demo](#address-of-the-demo)
+- [Picture in the README](#picture-in-the-readme)
 - [Check of the packed library](#check-of-the-packed-library)
 - [What the tests do not prove](#what-the-tests-do-not-prove)
 - [Known limits](#known-limits)
@@ -94,6 +95,8 @@ The README on GitHub, the demo and the answers in issues change only after the r
 
 The day when `latest` moves to 3.x. The install command with `@next` is in `README.md`, `docs/README.zh-CN.md`, `MIGRATION.md`, `docs/guide.md`, `llms.txt`, `examples/script-tag.html`, `context7.json`, `demo/src/App.vue`, `demo/index.html` and in the generated `llms-full.txt` and `demo/public/llms*.txt`. The notes about the release candidate stand between `<!-- rc -->` and `<!-- /rc -->`.
 
+The most visible of these commands is the one under "Install" at the top of `README.md` and `docs/README.zh-CN.md`. It becomes `npm i vue-drag-resize` on this day and not earlier: before, without `@next`, a project on Vue 3 gets 1.5.5.
+
 The order: prepare 3.0.0 in a separate branch, release it from there under `next`, check a clean install of `vue-drag-resize@3.0.0`, move `latest`, and only then merge the branch into `main` and update the demo. Until `latest` moves, plain `npm i vue-drag-resize` gives 1.x, so `main` must keep the old command.
 
 This removes the notes and `@next`, and puts `@3` into the address on jsDelivr:
@@ -145,6 +148,12 @@ git grep -l 'https://boldfriday.com/vue-drag-resize/' -- ':!MAINTAINING.md' |
   xargs perl -pi -e 's#https://boldfriday\.com/vue-drag-resize/#https://NEW-ADDRESS/#g'
 npm run docs:llms
 ```
+
+## Picture in the README
+
+`docs/images/demo.gif` is a recording of the demo: the card "Guest list" is dragged by its button and resized. Both README files take it from `raw.githubusercontent.com`, branch `main`, because npm does not have the file: `docs/` is not in the archive. So the file must be in `main` on GitHub before a version with this README is released.
+
+Do not move or delete it: a README that is already on npm cannot be changed. A new recording goes to the same path, up to 2 MB.
 
 ## Check of the packed library
 

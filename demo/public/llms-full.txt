@@ -2,19 +2,19 @@
 
 Every page starts with a line "Source:". Links lead to the same pages on GitHub; what they lead to is also in this file.
 
-- Line 21, README.md: vue-drag-resize. Example; What the component needs; Props; Events; Methods; Keyboard; Styles; Nuxt and other server rendering; Without a build step; Your own markup: `useDragResize()`; Questions; Recipes; Moving from 1.x or 2.x; Contributing; License
-- Line 354, docs/guide.md: Guide. Install; The first block; The parent; Limits; Grid; Proportions; Size of the content; Active block; What is inside the block; Touch; Next
-- Line 487, docs/api.md: API. Props; Events; Methods; Slot; CSS classes; CSS variables; `useDragResize()`; Types
-- Line 1165, docs/accessibility.md: Accessibility. Keyboard; Screen readers; Size of the press area; What is checked; What your application has to add
-- Line 1265, docs/recipes/action-button-outside.md: Action button outside the block
-- Line 1333, docs/recipes/controlled-position.md: Position from code, undo and saving
-- Line 1414, docs/recipes/dashboard-widgets-on-grid.md: Dashboard widgets on a grid
-- Line 1513, docs/recipes/image-crop-box.md: Image crop box
-- Line 1604, docs/recipes/nuxt.md: Nuxt
-- Line 1640, docs/recipes/signature-on-document.md: Signature on a document
-- Line 1715, docs/recipes/window-with-title-bar.md: Window with a title bar
-- Line 1802, docs/recipes/zoomable-canvas.md: Zoomable canvas
-- Line 1873, MIGRATION.md: Migration to 3.0. From 1.x (Vue 2); From 2.x (Vue 3); Coming from a fork or from `vue-drag-resize/src`; What behaves differently
+- Line 21, README.md: vue-drag-resize. Install; Versions; With `v-model`; What the component needs; Props; Events; Methods; Keyboard; Styles; Nuxt and other server rendering; Without a build step; Your own markup: `useDragResize()`; Questions; Recipes; Moving from 1.x or 2.x; Contributing; License
+- Line 381, docs/guide.md: Guide. Install; The first block; The parent; Limits; Grid; Proportions; Size of the content; Active block; What is inside the block; Touch; Next
+- Line 514, docs/api.md: API. Props; Events; Methods; Slot; CSS classes; CSS variables; `useDragResize()`; Types
+- Line 1192, docs/accessibility.md: Accessibility. Keyboard; Screen readers; Size of the press area; What is checked; What your application has to add
+- Line 1292, docs/recipes/action-button-outside.md: Action button outside the block
+- Line 1360, docs/recipes/controlled-position.md: Position from code, undo and saving
+- Line 1441, docs/recipes/dashboard-widgets-on-grid.md: Dashboard widgets on a grid
+- Line 1540, docs/recipes/image-crop-box.md: Image crop box
+- Line 1631, docs/recipes/nuxt.md: Nuxt
+- Line 1667, docs/recipes/signature-on-document.md: Signature on a document
+- Line 1742, docs/recipes/window-with-title-bar.md: Window with a title bar
+- Line 1829, docs/recipes/zoomable-canvas.md: Zoomable canvas
+- Line 1900, MIGRATION.md: Migration to 3.0. From 1.x (Vue 2); From 2.x (Vue 3); Coming from a fork or from `vue-drag-resize/src`; What behaves differently
 
 ---
 
@@ -22,7 +22,40 @@ Source: https://github.com/Bold-Friday/vue-drag-resize/blob/main/README.md
 
 # vue-drag-resize
 
-Drag and resize any block in Vue 3. Mouse, touch and keyboard, written in TypeScript, no dependencies except Vue.
+Drag and resize any block in Vue 3. Mouse, touch and keyboard.
+
+<p><img src="https://raw.githubusercontent.com/Bold-Friday/vue-drag-resize/main/docs/images/demo.gif" width="626" alt="Screen recording of the demo: a guest list card on a poster. A press on the button Add one turns 12 names into 13. Then the card is dragged by the same button, still with 13 names, and made larger by its corner."></p>
+
+Press **Add one**: 13 guests. Drag the card by the same button: still 13.
+
+**[Try the live demo](https://boldfriday.com/vue-drag-resize/)** · [Guide](https://github.com/Bold-Friday/vue-drag-resize/blob/main/docs/guide.md) · [API](https://github.com/Bold-Friday/vue-drag-resize/blob/main/docs/api.md) · [Recipes](#recipes)
+
+## Install
+
+```bash
+npm i vue-drag-resize@next
+```
+
+Still on Vue 2? `npm i vue-drag-resize@vue2` · [All versions](#versions)
+
+```vue
+<script setup>
+import VueDragResize from 'vue-drag-resize';
+</script>
+
+<template>
+  <div style="position: relative;
+              height: 180px">
+    <VueDragResize isActive :w="160" :h="80">
+      Drag me
+    </VueDragResize>
+  </div>
+</template>
+```
+
+Built and maintained by [Bold Friday](https://boldfriday.com/en/), an independent design studio. We design brand identities and build websites and web apps.
+
+## Versions
 
 | Your project | Version | Install |
 | --- | --- | --- |
@@ -30,19 +63,15 @@ Drag and resize any block in Vue 3. Mouse, touch and keyboard, written in TypeSc
 | Vue 2 | 1.5.5, frozen | `npm i vue-drag-resize@vue2` |
 | Already on 2.x | 3.x, the same prop and event names | Vue 3.3 or newer first, then `npm i vue-drag-resize@next`, then read [MIGRATION.md](https://github.com/Bold-Friday/vue-drag-resize/blob/main/MIGRATION.md) |
 
-```bash
-npm i vue-drag-resize@next
-```
-
-Install 3.x from npm. Installing it straight from Git is not supported: the repository does not contain the built files.
-
 3.0 is a release candidate; plain `npm i vue-drag-resize` still installs 1.5.5 for Vue 2.
 
 > **Warning:** plain `npm i vue-drag-resize` will install 3.x no earlier than 2027-01-11, at least 14 days after the release candidate. Projects on Vue 2 should write `vue-drag-resize@vue2` or `^1.5.4`.
 
-**[Live demo](https://boldfriday.com/vue-drag-resize/)** · [Guide](https://github.com/Bold-Friday/vue-drag-resize/blob/main/docs/guide.md) · [API](https://github.com/Bold-Friday/vue-drag-resize/blob/main/docs/api.md) · [Recipes](#recipes) · [Accessibility](https://github.com/Bold-Friday/vue-drag-resize/blob/main/docs/accessibility.md)
+Install 3.x from npm. Installing it straight from Git is not supported: the repository does not contain the built files.
 
-## Example
+## With `v-model`
+
+Keeps the position and the size of the block in your own data:
 
 ```vue
 <script setup lang="ts">
@@ -65,7 +94,7 @@ const h = ref(120);
 </template>
 ```
 
-The styles are added to the page by themselves. To register the component for the whole app: `app.component('VueDragResize', VueDragResize)`.
+The types are in the package, and the styles are added to the page by themselves. There are no dependencies except Vue. To register the component for the whole app: `app.component('VueDragResize', VueDragResize)`.
 
 Coming from `vue3-drag-resize` or from an import of `vue-drag-resize/src/...`? [Two lines to change](https://github.com/Bold-Friday/vue-drag-resize/blob/main/MIGRATION.md#coming-from-a-fork-or-from-vue-drag-resizesrc).
 
@@ -346,8 +375,6 @@ See [CONTRIBUTING.md](https://github.com/Bold-Friday/vue-drag-resize/blob/main/C
 ## License
 
 [MIT](https://github.com/Bold-Friday/vue-drag-resize/blob/main/LICENSE)
-
-Maintained by [Bold Friday](https://boldfriday.com).
 
 ---
 

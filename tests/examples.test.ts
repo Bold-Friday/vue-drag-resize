@@ -33,6 +33,14 @@ describe('every example renders without errors and warnings', () => {
 });
 
 describe('the examples do what the text says', () => {
+  it('minimal: the block is moved and resized without any data in the page', async () => {
+    open('minimal');
+    const block = blocks(document)[0]!;
+    await drag(block, 10, 20);
+    await drag(block.querySelector('.vdr-stick-br')!, 30, 40);
+    expect(boxOf(block)).toEqual([10, 20, 190, 120]);
+  });
+
   it('basic: the numbers follow the block', async () => {
     const wrapper = open('basic');
     await drag(blocks(document)[0]!, 10, 20);

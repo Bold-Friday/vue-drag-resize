@@ -14,7 +14,7 @@
 
 ## Documentation
 
-- [README](https://raw.githubusercontent.com/Bold-Friday/vue-drag-resize/main/README.md): choice of version, first example, tables of props and events, common questions
+- [README](https://raw.githubusercontent.com/Bold-Friday/vue-drag-resize/main/README.md): first example, choice of version, tables of props and events, common questions
 - [Guide](https://raw.githubusercontent.com/Bold-Friday/vue-drag-resize/main/docs/guide.md): first block, parent, limits, grid, proportions, active state, touch
 - [API](https://raw.githubusercontent.com/Bold-Friday/vue-drag-resize/main/docs/api.md): every prop, event, method, slot, CSS class and public CSS variable; `v-model` and one-way props, changes from code during a gesture; `useDragResize()`
 - [Accessibility](https://raw.githubusercontent.com/Bold-Friday/vue-drag-resize/main/docs/accessibility.md): keys, screen readers, press areas, buttons as a replacement for dragging, what is not checked

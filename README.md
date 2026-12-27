@@ -2,7 +2,41 @@ English | [简体中文](docs/README.zh-CN.md)
 
 # vue-drag-resize
 
-Drag and resize any block in Vue 3. Mouse, touch and keyboard, written in TypeScript, no dependencies except Vue.
+Drag and resize any block in Vue 3. Mouse, touch and keyboard.
+
+<p><img src="https://raw.githubusercontent.com/Bold-Friday/vue-drag-resize/main/docs/images/demo.gif" width="626" alt="Screen recording of the demo: a guest list card on a poster. A press on the button Add one turns 12 names into 13. Then the card is dragged by the same button, still with 13 names, and made larger by its corner."></p>
+
+Press **Add one**: 13 guests. Drag the card by the same button: still 13.
+
+**[Try the live demo](https://boldfriday.com/vue-drag-resize/)** · [Guide](docs/guide.md) · [API](docs/api.md) · [Recipes](#recipes)
+
+## Install
+
+```bash
+npm i vue-drag-resize@next
+```
+
+Still on Vue 2? `npm i vue-drag-resize@vue2` · [All versions](#versions)
+
+<!-- example: minimal.vue -->
+```vue
+<script setup>
+import VueDragResize from 'vue-drag-resize';
+</script>
+
+<template>
+  <div style="position: relative;
+              height: 180px">
+    <VueDragResize isActive :w="160" :h="80">
+      Drag me
+    </VueDragResize>
+  </div>
+</template>
+```
+
+Built and maintained by [Bold Friday](https://boldfriday.com/en/), an independent design studio. We design brand identities and build websites and web apps.
+
+## Versions
 
 [![npm version](https://img.shields.io/npm/v/vue-drag-resize)](https://www.npmjs.com/package/vue-drag-resize)
 [![downloads](https://img.shields.io/npm/dw/vue-drag-resize)](https://www.npmjs.com/package/vue-drag-resize)
@@ -15,21 +49,17 @@ Drag and resize any block in Vue 3. Mouse, touch and keyboard, written in TypeSc
 | Vue 2 | 1.5.5, frozen | `npm i vue-drag-resize@vue2` |
 | Already on 2.x | 3.x, the same prop and event names | Vue 3.3 or newer first, then `npm i vue-drag-resize@next`, then read [MIGRATION.md](MIGRATION.md) |
 
-```bash
-npm i vue-drag-resize@next
-```
-
-Install 3.x from npm. Installing it straight from Git is not supported: the repository does not contain the built files.
-
 <!-- rc -->
 3.0 is a release candidate; plain `npm i vue-drag-resize` still installs 1.5.5 for Vue 2.
 
 > **Warning:** plain `npm i vue-drag-resize` will install 3.x no earlier than 2027-01-11, at least 14 days after the release candidate. Projects on Vue 2 should write `vue-drag-resize@vue2` or `^1.5.4`.
 <!-- /rc -->
 
-**[Live demo](https://boldfriday.com/vue-drag-resize/)** · [Guide](docs/guide.md) · [API](docs/api.md) · [Recipes](#recipes) · [Accessibility](docs/accessibility.md)
+Install 3.x from npm. Installing it straight from Git is not supported: the repository does not contain the built files.
 
-## Example
+## With `v-model`
+
+Keeps the position and the size of the block in your own data:
 
 <!-- example: basic.vue -->
 ```vue
@@ -53,7 +83,7 @@ const h = ref(120);
 </template>
 ```
 
-The styles are added to the page by themselves. To register the component for the whole app: `app.component('VueDragResize', VueDragResize)`.
+The types are in the package, and the styles are added to the page by themselves. There are no dependencies except Vue. To register the component for the whole app: `app.component('VueDragResize', VueDragResize)`.
 
 Coming from `vue3-drag-resize` or from an import of `vue-drag-resize/src/...`? [Two lines to change](MIGRATION.md#coming-from-a-fork-or-from-vue-drag-resizesrc).
 
@@ -338,5 +368,3 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). Security problems: [SECURITY.md](SECURIT
 ## License
 
 [MIT](LICENSE)
-
-Maintained by [Bold Friday](https://boldfriday.com).
