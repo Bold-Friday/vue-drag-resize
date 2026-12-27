@@ -18,7 +18,8 @@ const widgets = ref<Widget[]>([
   { id: 2, title: 'Orders', x: 320, y: 0, w: 300, h: 160 },
   { id: 3, title: 'Errors', x: 0, y: 180, w: 620, h: 200 },
 ]);
-const activeId = ref<number | null>(null);
+/** The widget that was pressed last. It stays above the others. */
+const topId = ref<number | null>(null);
 let nextId = 4;
 
 function add() {
@@ -47,10 +48,10 @@ function remove(id: number) {
       :gridX="CELL"
       :gridY="CELL"
       :parentLimitation="true"
-      :z="widget.id === activeId ? 1 : 0"
+      :z="widget.id === topId ? 1 : 0"
       :ariaLabel="widget.title"
       contentClass="widget"
-      @activated="activeId = widget.id"
+      @activated="topId = widget.id"
     >
       <div class="inside">
         <strong>{{ widget.title }}</strong>
@@ -65,8 +66,8 @@ function remove(id: number) {
   position: relative;
   width: 640px;
   height: 400px;
-  /* The same step as `gridX` and `gridY`. */
-  background: #f6f7f9 radial-gradient(#c5ccd6 1px, transparent 1px) 0 0 / 20px 20px;
+  /* The same step as `gridX` and `gridY`. A dot is in the middle of its tile, so the tiles are moved by half a step. */
+  background: #f6f7f9 radial-gradient(#c5ccd6 1px, transparent 1px) -10px -10px / 20px 20px;
 }
 .widget {
   background: #fff;

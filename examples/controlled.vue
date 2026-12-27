@@ -21,7 +21,7 @@ function start() {
 
 /** Runs once after a gesture of the user or a change from a button. */
 function stop() {
-  // A gesture that was cancelled with Escape has changed nothing.
+  // A drag that was cancelled has changed nothing.
   if (JSON.stringify(before) !== JSON.stringify(box.value)) history.value.push(before);
   localStorage.setItem(KEY, JSON.stringify(box.value));
 }

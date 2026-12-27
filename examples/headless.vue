@@ -5,7 +5,8 @@
  * What the engine needs from the markup:
  * - the outer element is absolutely positioned and gets `ref="root"` and `rootAttrs`;
  * - the element with the size gets `ref="content"` and `contentAttrs`;
- * - every handle gets `handleAttrs(handle)` and is shown only while the block is active.
+ * - every handle gets `handleAttrs(handle)` and is shown only while the block is active;
+ * - nothing else may make the outer element larger: the handle is placed by its edges, so the caption is taken out of the flow.
  */
 import { reactive } from 'vue';
 import { useDragResize, type Handle } from 'vue-drag-resize';
@@ -63,5 +64,11 @@ const { root, content, rect, isActive, isDragging, rootAttrs, contentAttrs, hand
   height: 1px;
   overflow: hidden;
   clip-path: inset(50%);
+}
+figcaption {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  white-space: nowrap;
 }
 </style>

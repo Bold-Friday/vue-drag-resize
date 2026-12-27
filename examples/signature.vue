@@ -10,13 +10,15 @@ const box = ref({ x: 230, y: 480, w: 150, h: 50 });
 
 /** Where to put the signature in the PDF. PDF counts from the bottom left corner of the page. */
 const placement = computed(() => {
-  const scale = PAGE.width / VIEW.width;
+  // Two scales: a page rounded to whole pixels has slightly different proportions.
+  const scaleX = PAGE.width / VIEW.width;
+  const scaleY = PAGE.height / VIEW.height;
   const { x, y, w, h } = box.value;
   return {
-    x: Math.round(x * scale),
-    y: Math.round(PAGE.height - (y + h) * scale),
-    width: Math.round(w * scale),
-    height: Math.round(h * scale),
+    x: Math.round(x * scaleX),
+    y: Math.round(PAGE.height - (y + h) * scaleY),
+    width: Math.round(w * scaleX),
+    height: Math.round(h * scaleY),
   };
 });
 </script>
