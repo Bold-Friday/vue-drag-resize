@@ -53,7 +53,7 @@ On npmjs.com the trusted publisher of the package is this repository and `releas
 `SWITCH_DATE` is the date before which plain `npm i vue-drag-resize` does not move to 3.x. It is in `README.md` and `README.zh-CN.md`, and from there in the generated `llms-full.txt` and `demo/public/llms-full.txt`. On macOS:
 
 ```bash
-SWITCH=$(date -v+14d +%F)
+SWITCH=$(date -v+15d +%F)
 perl -pi -e "s/SWITCH_DATE/$SWITCH/g" README.md README.zh-CN.md
 npm run docs:llms
 git grep -n SWITCH_DATE -- ':!MAINTAINING.md'
@@ -63,9 +63,13 @@ The last command must print nothing.
 
 Do it before the tag: the README on npm is the one from the package.
 
+The README on GitHub, the demo and the answers in issues change only after the release is approved and a clean install of `vue-drag-resize@next` gives the new version.
+
 ## Switch day
 
 The day when `latest` moves to 3.x. The install command with `@next` is in `README.md`, `README.zh-CN.md`, `MIGRATION.md`, `docs/guide.md`, `llms.txt`, `examples/script-tag.html`, `demo/src/App.vue`, `demo/index.html` and in the generated `llms-full.txt` and `demo/public/llms*.txt`. The notes about the release candidate stand between `<!-- rc -->` and `<!-- /rc -->`.
+
+The order: prepare 3.0.0 in a separate branch, release it from there under `next`, check a clean install of `vue-drag-resize@3.0.0`, move `latest`, and only then merge the branch into `main` and update the demo. Until `latest` moves, plain `npm i vue-drag-resize` gives 1.x, so `main` must keep the old command.
 
 This removes the notes and `@next`, and puts `@3` into the address on jsDelivr:
 
@@ -74,6 +78,7 @@ git grep -lE 'vue-drag-resize@next|<!-- rc -->|\^3\.0\.0-rc\.[0-9]+' -- ':!MAINT
   s#<!-- rc -->.*?<!-- /rc -->\n\n?##gs;
   s#npm/vue-drag-resize\@next#npm/vue-drag-resize\@3#g;
   s#vue-drag-resize\@next#vue-drag-resize#g;
+  s#npm/v/vue-drag-resize/next#npm/v/vue-drag-resize#g;
   s#\^3\.0\.0-rc\.[0-9]+#^3.0.0#g'
 npm run docs:llms
 git grep -n '@next' -- ':!MAINTAINING.md'
