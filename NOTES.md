@@ -28,7 +28,7 @@ vue 3.5.48, vite 8.4.6 (rolldown 1.6.0), vitest 5.1.2, @vitejs/plugin-vue 6.1.2,
 ## Нижняя граница Vue
 
 Все тесты прогнаны на Vue 3.4.0 и 3.3.0 (компилятор и среда той же версии), отдельно на исходниках и на собранном
-`dist/index.js`: все 266 проходят в каждом из четырёх прогонов (версия среды проверена отдельным тестом), правок кода не понадобилось. Типы проверены на пробном
+`dist/index.js` (на коммите `b3ffaed`, после упрощения синхронизации не повторялось): все 266 проходят в каждом из четырёх прогонов (версия среды проверена отдельным тестом), правок кода не понадобилось. Типы проверены на пробном
 проекте с этими версиями. В `peerDependencies` записано `^3.3.0`.
 
 ## Проверка на старом коде
@@ -67,8 +67,8 @@ happy-dom не считает раскладку. В `tests/setup.ts` подме
    внутри и вернувшихся 10 не дёргается. Отличие от буквы: если само приложение задало 10,4, а потом 10, это
    считается изменением.
    Проверка Астры предлагала и здесь сохранять 10,4 (R08); решено оставить: явная команда приложения главнее.
-2. **`v-model` главнее.** Если привязан и `x`, и `update:x`, а приложение не сохранило новое число, после жеста блок
-   вернётся к значению пропа. Так же работает `defineModel()` в самом Vue. Без этого не закрыть #99 и #49.
+2. **`v-model` главнее.** Если привязан и `x`, и `update:x`, а приложение не сохранило новое число, на следующем такте
+   Vue блок берёт значение пропа, и во время жеста тоже. Так же работает `defineModel()` в самом Vue. Без этого не закрыть #99 и #49.
 3. **`touch-action` тела** не ставится ещё в одном случае: `preventActiveBehavior` и блок неактивен. Тащить его нельзя.
 4. **Зоны ручек** считаются отдельно по ширине и высоте. На грубом указателе зона растёт наружу: внутрь блока заходит не
    больше 12 пикселей, иначе маленький блок пальцем не сдвинуть.
@@ -80,6 +80,10 @@ happy-dom не считает раскладку. В `tests/setup.ts` подме
   себя как смена пропов и во время жеста ничего не делают.
 - Родитель сжался: блок сдвигается (и уменьшается, если не помещается), вырос обратно: блок возвращается. Без этого
   окно, которое открывается с анимацией от нулевой высоты, сплющивало бы блоки.
+- Кто написал последним, тот и прав: проп применяется сразу и во время жеста, ничего не откладывается. Жест владеет только
+  сторонами, которые меняет (движение: `x`, `y` с учётом `axis`; размер: все четыре), и отмена возвращает только их. Escape
+  после движения стрелками тоже не трогает ширину, которую тем временем задало приложение.
+- Пока палец или кнопка отменённого жеста не отпущены, второе нажатие на этом блоке не принимается.
 - Нажатие на вложенный блок не меняет активность внешнего: оно внутри внешнего.
 - `activated` при появлении активного блока оставлен, `deactivated` при появлении неактивного убран.
 - Изменение размера начинается с первого движения, порог в 3 пикселя относится к перетаскиванию.
@@ -93,10 +97,14 @@ happy-dom не считает раскладку. В `tests/setup.ts` подме
 
 ## Известные ограничения
 
-- Правка из кода во время жеста отличается от ответа на наше событие так: приложение уже получило наше последнее число и
-  после этого поставило другое. Если приложение ограничивает координату не в самом обработчике, а позже (например, в
-  `watch` с `flush: 'post'`), его ответ выглядит как отдельная правка и после жеста победит.
-- На блоке меньше 16 пикселей ручки всё равно перекрываются: меньше 8 пикселей они не становятся.
+- С `v-model`, который сохраняет число с задержкой (debounce), блок во время жеста отскакивает к старому значению после
+  каждого шага: на следующем такте Vue главнее проп. Описано в `MIGRATION.md`.
+- Если приложение привязало `update:x`, но никогда не сохраняет число, а его `x` за границей родителя, исправленное число
+  отправляется ещё раз при следующей правке или жесте. Круга событий нет, есть тест.
+- На блоке меньше 16 пикселей (в координатах родителя) ручки всё равно перекрываются: предел в 8 пикселей нужен, чтобы
+  у блока без размера ручки не исчезли.
+- Клик после перетаскивания узнаём по `detail` больше нуля и по `pointerId`, если он есть. В Chrome так и приходит
+  (`detail` 1, тот же номер); Safari и Firefox не проверены.
 - Угловая ручка заходит на 12 пикселей внутрь. Если поле ввода стоит вплотную к углу активного блока и выделение текста
   мышью заканчивается на этой зоне, Chrome сбрасывает выделение. Помогает отступ внутри блока.
 - В `LICENSE` указан Maurizio Bonani, а не автор из `package.json`. Файл не трогал.
@@ -105,16 +113,16 @@ happy-dom не считает раскладку. В `tests/setup.ts` подме
 
 | Файл | Обычный | gzip |
 |---|---:|---:|
-| `dist/index.js` (ES-модуль) | 21,9 КБ | 7,8 КБ |
-| `dist/index.cjs` | 17,4 КБ | 6,9 КБ |
-| `dist/index.global.js` | 17,3 КБ | 6,8 КБ |
+| `dist/index.js` (ES-модуль) | 21,7 КБ | 7,8 КБ |
+| `dist/index.cjs` | 17,2 КБ | 6,8 КБ |
+| `dist/index.global.js` | 17,1 КБ | 6,7 КБ |
 | `dist/style.css` | 3,3 КБ | 1,2 КБ |
 
 Стили уже внутри JavaScript; `style.css` нужен для сервера и строгой CSP.
 
 ## Вывод последнего прогона
 
-После правок по проверке Астры (её сценарии лежат в `tests/review.test.ts`).
+После двух проверок Астры (её сценарии лежат в `tests/review.test.ts` и `tests/review2.test.ts`).
 
 ```
 ### npm test
@@ -125,26 +133,26 @@ happy-dom не считает раскладку. В `tests/setup.ts` подме
 vite v8.4.6 building client environment for production...
 ✓ 8 modules transformed.
 dist/style.d.ts   0.01 kB
-dist/style.css    3.32 kB │ gzip: 1.16 kB
-dist/index.js    21.92 kB │ gzip: 7.78 kB
+dist/style.css    3.29 kB │ gzip: 1.17 kB
+dist/index.js    21.67 kB │ gzip: 7.75 kB
 ✓ 8 modules transformed.
 dist/style.d.ts   0.01 kB
-dist/style.css    3.32 kB │ gzip: 1.16 kB
-dist/index.cjs   17.39 kB │ gzip: 6.87 kB
-✓ built in 69ms
+dist/style.css    3.29 kB │ gzip: 1.17 kB
+dist/index.cjs   17.24 kB │ gzip: 6.83 kB
+✓ built in 138ms
 vite v8.4.6 building client environment for global...
 ✓ 8 modules transformed.
-dist/index.global.js  17.25 kB │ gzip: 6.80 kB
-✓ built in 57ms
+dist/index.global.js  17.10 kB │ gzip: 6.74 kB
+✓ built in 88ms
 <DIR>/index.d.ts  chunk │ size: 13.75 kB
 <DIR>/index.d.cts  chunk │ size: 13.75 kB
-✔ rolldown v1.6.0 Finished in 457.33 ms
+✔ rolldown v1.6.0 Finished in 339.72 ms
 > vue-drag-resize@3.0.0-rc.0 test
 > vitest run
- Test Files  9 passed (9)
-      Tests  266 passed (266)
-   Start at  04:23:20
-   Duration  846ms (tests 41%, environment 36%, setup 13%, transform 7%, import 3%, worker 1%)
+ Test Files  10 passed (10)
+      Tests  286 passed (286)
+   Start at  04:38:10
+   Duration  905ms (environment 38%, tests 35%, setup 14%, transform 11%, import 2%, worker 1%)
 exit 0
 ### npm run typecheck
 > vue-drag-resize@3.0.0-rc.0 typecheck
@@ -180,16 +188,16 @@ exit 0
 > vue-drag-resize@3.0.0-rc.0 test:browser
 > playwright test
 Running 10 tests using 1 worker
-  ✓   1 tests/browser/playground.spec.ts:24:1 › drags a block by its text, without selecting it (338ms)
-  ✓   2 tests/browser/playground.spec.ts:32:1 › resizes by a handle, 10 pixels away from its center (351ms)
-  ✓   3 tests/browser/playground.spec.ts:43:1 › a field takes focus and text, and its text can be selected with the mouse (359ms)
-  ✓   4 tests/browser/playground.spec.ts:59:1 › a button is clicked without a movement and is not clicked after a drag (316ms)
-  ✓   5 tests/browser/playground.spec.ts:70:1 › a block can be dragged by a link and by a picture (384ms)
-  ✓   6 tests/browser/playground.spec.ts:81:1 › keyboard: Tab, arrows, resizing on a handle, Escape, announcement (963ms)
-  ✓   7 tests/browser/playground.spec.ts:97:1 › Escape in the middle of a drag returns the block (233ms)
-  ✓   8 tests/browser/playground.spec.ts:107:1 › the limits follow the size of the parent (561ms)
-  ✓   9 tests/browser/playground.spec.ts:126:1 › press areas of a 50 x 50 block do not overlap and leave the middle free; the page keeps its styles (304ms)
-  ✓  10 tests/browser/playground.spec.ts:157:3 › touch › a finger drags a block, scrolls the page over the body of a block with dragHandle, and taps a button (1.2s)
-  10 passed (36.0s)
+  ✓   1 tests/browser/playground.spec.ts:24:1 › drags a block by its text, without selecting it (534ms)
+  ✓   2 tests/browser/playground.spec.ts:32:1 › resizes by a handle, 10 pixels away from its center (436ms)
+  ✓   3 tests/browser/playground.spec.ts:43:1 › a field takes focus and text, and its text can be selected with the mouse (474ms)
+  ✓   4 tests/browser/playground.spec.ts:59:1 › a button is clicked without a movement and is not clicked after a drag (564ms)
+  ✓   5 tests/browser/playground.spec.ts:70:1 › a block can be dragged by a link and by a picture (546ms)
+  ✓   6 tests/browser/playground.spec.ts:81:1 › keyboard: Tab, arrows, resizing on a handle, Escape, announcement (636ms)
+  ✓   7 tests/browser/playground.spec.ts:97:1 › Escape in the middle of a drag returns the block (415ms)
+  ✓   8 tests/browser/playground.spec.ts:107:1 › the limits follow the size of the parent (529ms)
+  ✓   9 tests/browser/playground.spec.ts:126:1 › press areas of a 50 x 50 block do not overlap and leave the middle free; the page keeps its styles (578ms)
+  ✓  10 tests/browser/playground.spec.ts:163:3 › touch › a finger drags a block, scrolls the page over the body of a block with dragHandle, and taps a button (1.3s)
+  10 passed (8.6s)
 exit 0
 ```

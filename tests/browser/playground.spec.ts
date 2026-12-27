@@ -136,15 +136,21 @@ test('press areas of a 50 x 50 block do not overlap and leave the middle free; t
   expect(hits).toEqual(['tl', 'tl', 'tl', 'tm', 'body', 'tm', 'mr']);
 
   // Handles of 32 pixels do not fit: they are reduced to the distance between their centers.
-  const large = await inner.evaluate((el: HTMLElement) => {
-    el.style.setProperty('--vdr-handle-size', '32px');
+  const measure = (el: HTMLElement, { size, scale }: { size: string; scale: string }) => {
+    for (const stick of el.querySelectorAll<HTMLElement>('.vdr-stick')) {
+      stick.style.setProperty('--vdr-handle-size', size);
+      stick.style.setProperty('--vdr-scale-x', scale);
+      stick.style.setProperty('--vdr-scale-y', scale);
+    }
     const boxes = [...el.querySelectorAll('.vdr-stick')].map((stick) => stick.getBoundingClientRect());
     const overlaps = boxes.filter((a, i) =>
       boxes.some((b, j) => j > i && a.right > b.left && b.right > a.left && a.bottom > b.top && b.bottom > a.top),
     );
     return { sizes: [...new Set(boxes.flatMap(({ width, height }) => [width, height]))], overlaps: overlaps.length };
-  });
-  expect(large).toEqual({ sizes: [25], overlaps: 0 });
+  };
+  expect(await inner.evaluate(measure, { size: '32px', scale: '1' })).toEqual({ sizes: [25], overlaps: 0 });
+  // The same with the usual size in a parent reduced to a quarter, measured before the scale: 8 / 0.25 = 32.
+  expect(await inner.evaluate(measure, { size: '8px', scale: '0.25' })).toEqual({ sizes: [25], overlaps: 0 });
   const auto = area(page, 'auto').locator('.vdr');
   const before = await boxIn(area(page, 'auto'), auto);
   await dragBy(page, auto, 150, 0);
