@@ -178,19 +178,11 @@ export function resizeRect(start: Rect, handle: Handle, dx: number, dy: number, 
   return next;
 }
 
-export interface FitOptions {
-  keepRatio?: boolean;
-  /** Leave the width as it is, only move the block. */
-  fixedW?: boolean;
-  /** Leave the height as it is, only move the block. */
-  fixedH?: boolean;
-}
-
 /** Fits a block into the area: first reduces a block that is too large, then moves it inside. */
-export function fitRect(rect: Rect, bounds: Bounds, options: FitOptions = {}): Rect {
-  let w = options.fixedW ? rect.w : Math.min(rect.w, bounds.w);
-  let h = options.fixedH ? rect.h : Math.min(rect.h, bounds.h);
-  if (options.keepRatio && !options.fixedW && !options.fixedH && rect.w > 0 && rect.h > 0) {
+export function fitRect(rect: Rect, bounds: Bounds, keepRatio = false): Rect {
+  let w = Math.min(rect.w, bounds.w);
+  let h = Math.min(rect.h, bounds.h);
+  if (keepRatio && rect.w > 0 && rect.h > 0) {
     const scale = Math.min(w / rect.w, h / rect.h);
     w = rect.w * scale;
     h = rect.h * scale;

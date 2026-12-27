@@ -214,11 +214,7 @@ describe('fitRect', () => {
   ])('%o -> %o', (rect, expected) => expect(fitRect(rect, area)).toEqual(expected));
 
   it('reduces both sides when the ratio is kept', () => {
-    expectRect(fitRect(r(0, 0, 1000, 200), area, { keepRatio: true }), r(0, 0, 500, 100));
-  });
-
-  it('only moves a side with a fixed size', () => {
-    expect(fitRect(r(450, 0, 100, 900), area, { fixedH: true })).toEqual(r(400, 0, 100, 900));
+    expectRect(fitRect(r(0, 0, 1000, 200), area, true), r(0, 0, 500, 100));
   });
 
   it('changes nothing without an area', () => {

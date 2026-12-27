@@ -237,19 +237,43 @@ describe('endless loops of events', () => {
     expectNoGestureEvents(sent);
   });
 
+  it('#136 the same in the middle of a drag by the handle: the drag goes on, without repeated events', async () => {
+    const { el, props, box, sent } = mountBlock(
+      { parentW: 500, parentH: 400, x: 10, w: 100, h: 100, dragHandle: '.handle', parentLimitation: true },
+      () => h('div', { class: 'handle' }),
+    );
+    const bar = el.querySelector('.handle')!;
+    pointer(bar, 'pointerdown', 0, 0);
+    pointer(bar, 'pointermove', 340, 0);
+    Object.assign(props, { parentW: 300, parentH: 300 });
+    for (let i = 0; i < 5; i++) await nextTick();
+    expect(box()).toEqual([200, 0, 100, 100]);
+    pointer(bar, 'pointerup', 340, 0);
+    for (let i = 0; i < 5; i++) await nextTick();
+    expect(sent('dragging')).toHaveLength(1);
+    expect(sent('dragstop').map(([rect]) => rect)).toEqual([rectOf(200, 0, 100, 100)]);
+    expect(sent('update:x')).toEqual([[350], [200]]);
+    expect(sent('resizestop')).toEqual([]);
+  });
+
   it('#158 saving the size on resizestop sends resizestop once', async () => {
-    const { handle, props, sent } = mountBlock({
+    const { handle, props, box, sent } = mountBlock({
       isActive: true,
       parentScaleX: 1.3,
       onResizestop: (r: Record<string, number>) => Object.assign(props, { x: r.left, y: r.top, w: r.width, h: r.height }),
     });
     await drag(handle('br'), 40, 25);
     for (let i = 0; i < 10; i++) await nextTick();
-    expect(sent('resizestop')).toHaveLength(1);
+    // 200 + 40 / 1.3 = 230.77
+    expect(sent('resizestop').map(([rect]) => rect)).toEqual([rectOf(0, 0, 231, 225)]);
+    expect(sent('resizing')).toHaveLength(1);
+    expect(box()[2]).toBeCloseTo(200 + 40 / 1.3, 5);
+    expect(box()[3]).toBe(225);
+    expect(['x', 'y', 'w', 'h'].map((side) => sent(`update:${side}`))).toEqual([[], [], [[231]], [[225]]]);
   });
 
   it('#159 aspectRatio with x, y saved on resizestop sends resizestop once', async () => {
-    const { handle, props, sent } = mountBlock({
+    const { handle, props, box, sent } = mountBlock({
       isActive: true,
       x: 40,
       y: 70,
@@ -260,7 +284,13 @@ describe('endless loops of events', () => {
     });
     await drag(handle('tl'), -17, -23);
     for (let i = 0; i < 10; i++) await nextTick();
-    expect(sent('resizestop')).toHaveLength(1);
+    // 217 / 200 * 133 = 144.305, and the bottom edge stays at 70 + 133.
+    expect(sent('resizestop').map(([rect]) => rect)).toEqual([rectOf(23, 59, 217, 144)]);
+    expect(sent('resizing')).toHaveLength(1);
+    expect(box()[0]! + box()[2]!).toBeCloseTo(240, 5);
+    expect(box()[1]! + box()[3]!).toBeCloseTo(203, 5);
+    expect(box()[2]! / box()[3]!).toBeCloseTo(200 / 133, 5);
+    expect(['x', 'y', 'w', 'h'].map((side) => sent(`update:${side}`))).toEqual([[[23]], [[59]], [[217]], [[144]]]);
   });
 });
 
@@ -334,28 +364,33 @@ describe('fields, links and text inside the block', () => {
     expect(userSelect()).toBe('');
   });
 
-  it('#67 a checkbox inside the block can be tapped', () => {
-    const { el } = mountBlock({}, () => h('input', { type: 'checkbox', class: 'field' }));
-    const checkbox = inner(el) as HTMLInputElement;
-    // A prevented press would take the click away on a touch screen.
-    expect(pointer(checkbox, 'pointerdown', 5, 5, { pointerType: 'touch' }).defaultPrevented).toBe(false);
-    pointer(checkbox, 'pointerup', 5, 5, { pointerType: 'touch' });
-    checkbox.click();
-    expect(checkbox.checked).toBe(true);
+  // Only a browser makes a click out of a tap: see the touch test in `browser/playground.spec.ts`. Here: nothing that the
+  // component does with a tap would take the click away.
+  it.each([
+    [67, 'checkbox', () => h('input', { type: 'checkbox', class: 'field' })],
+    [73, 'link', () => h('a', { href: '#there', class: 'field' }, 'link')],
+  ])('#%d a tap on a %s inside the block is not prevented, captured or stopped', (_issue, _name, slot) => {
+    const { el, sent } = mountBlock({}, slot);
+    const reached: string[] = [];
+    const events = ['pointerdown', 'touchstart', 'pointerup', 'touchend'];
+    const note = (event: Event) => reached.push(event.type);
+    for (const type of events) document.body.addEventListener(type, note);
+    for (const type of events) {
+      const event = type.startsWith('pointer')
+        ? pointer(inner(el), type, 5, 5, { pointerType: 'touch' })
+        : new Event(type, { bubbles: true, cancelable: true });
+      if (!type.startsWith('pointer')) inner(el).dispatchEvent(event);
+      expect(event.defaultPrevented, type).toBe(false);
+    }
+    for (const type of events) document.body.removeEventListener(type, note);
+    expect(reached).toEqual(events);
+    expect(capture).toEqual([]);
+    expect(sent('dragstart')).toEqual([]);
   });
 
-  it('#73 a link inside the block can be tapped, and dragged by', async () => {
+  it('#73 a block can be dragged by a link with a finger', async () => {
     const { el, box } = mountBlock({}, () => h('a', { href: '#there', class: 'field' }, 'link'));
-    const link = inner(el);
-    const onClick = vi.fn((event: Event) => event.preventDefault());
-    link.addEventListener('click', onClick);
-    const touch = { pointerType: 'touch' };
-    expect(pointer(link, 'pointerdown', 0, 0, touch).defaultPrevented).toBe(false);
-    pointer(link, 'pointerup', 0, 0, touch);
-    link.click();
-    expect(onClick).toHaveBeenCalledTimes(1);
-
-    await drag(link, 30, 40, touch);
+    await drag(inner(el), 30, 40, { pointerType: 'touch' });
     expect(box().slice(0, 2)).toEqual([30, 40]);
   });
 });
@@ -512,7 +547,20 @@ describe('size of the parent', () => {
     expect(box()).toEqual([200, 100, 100, 100]);
   });
 
-  it('#68 a block larger than its parent stays inside: nothing goes off the edge', async () => {
+  it('#68 a block larger than its parent is reduced to fit and cannot go off the edge', async () => {
+    const { el, props, box } = mountBlock({ w: 1000, h: 300, x: 50, y: 200, parentLimitation: true });
+    await nextTick();
+    expect(box()).toEqual([0, 100, 500, 300]);
+    await drag(el, 200, 200);
+    expect(box()).toEqual([0, 100, 500, 300]);
+    await drag(el, -900, -40);
+    expect(box()).toEqual([0, 60, 500, 300]);
+    Object.assign(props, { w: 501, h: 900 });
+    await nextTick();
+    expect(box()).toEqual([0, 0, 500, 400]);
+  });
+
+  it('#68 a smaller block near the edge is moved inside and stays there', async () => {
     const { el, box } = mountBlock({ w: 100, h: 100, x: 480, y: 390, parentLimitation: true });
     await nextTick();
     expect(box()).toEqual([400, 300, 100, 100]);
@@ -532,12 +580,18 @@ describe('size of the parent', () => {
     await nextTick();
     await nextTick();
     expect(box().slice(0, 2)).toEqual([400, 300]);
-    expect(sent('dragging').at(-1)![0]).toEqual(rectOf(400, 300, 100, 100));
+    // It is not a movement of the pointer, so there is no second `dragging`.
+    expect(sent('dragging')).toHaveLength(1);
+    expect(sent('update:x')).toEqual([[700], [400]]);
     props.parentLimitation = false;
     await nextTick();
     pointer(el, 'pointermove', 600, 0);
     await nextTick();
     expect(box().slice(0, 2)).toEqual([600, 0]);
+    props.parentLimitation = true;
+    await nextTick();
+    pointer(el, 'pointerup', 600, 0);
+    expect(sent('dragstop').map(([rect]) => rect)).toEqual([rectOf(400, 0, 100, 100)]);
   });
 
   it('#88 the height does not grow when parentH grows', async () => {
@@ -659,11 +713,18 @@ describe('geometry', () => {
 
   it('#35 dragging never changes the size, even against the edges', async () => {
     const { el, box, sent } = mountBlock({ w: 123, h: 77, parentLimitation: true, snapToGrid: true, gridX: 30, gridY: 30 });
-    for (const [dx, dy] of [[900, 900], [-55, -900], [-900, 13], [44, 44]] as const) {
+    const steps = [
+      [900, 900, 377, 323],
+      [-55, -900, 327, 0], // the right edge is on the line 450
+      [-900, 13, 0, 13], // the bottom edge is on the line 90
+      [44, 44, 57, 60], // the right edge is on the line 180
+    ] as const;
+    for (const [dx, dy, x, y] of steps) {
       await drag(el, dx, dy);
-      expect(box().slice(2)).toEqual([123, 77]);
+      expect(box()).toEqual([x, y, 123, 77]);
     }
-    for (const [rect] of sent('dragging')) expect(rect).toMatchObject({ width: 123, height: 77 });
+    expect(sent('dragging').map(([rect]) => rect)).toEqual(steps.map(([, , x, y]) => rectOf(x, y, 123, 77)));
+    expect([...sent('update:w'), ...sent('update:h')]).toEqual([]);
   });
 
   it('#69 listeners for movement exist only during a gesture', () => {
