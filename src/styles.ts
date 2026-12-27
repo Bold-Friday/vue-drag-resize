@@ -10,11 +10,14 @@ const done = new WeakSet<Document>();
 export function ensureStyles(doc: Document) {
   if (done.has(doc)) return;
   done.add(doc);
-  if (doc.querySelector('style[data-vdr]')) return; // added by another copy of the library
-  const loaded = doc.defaultView?.getComputedStyle(doc.documentElement).getPropertyValue('--vdr-css').trim();
-  if (loaded) return;
-  const style = doc.createElement('style');
-  style.setAttribute('data-vdr', '');
-  style.textContent = css;
-  doc.head.prepend(style);
+  try {
+    if (doc.querySelector('style[data-vdr]')) return; // added by another copy of the library
+    if (doc.defaultView?.getComputedStyle(doc.documentElement).getPropertyValue('--vdr-css').trim()) return;
+    const style = doc.createElement('style');
+    style.setAttribute('data-vdr', '');
+    style.textContent = css;
+    doc.head.prepend(style);
+  } catch {
+    // The page forbids inline styles. The block still works; the page has to load `style.css` itself.
+  }
 }

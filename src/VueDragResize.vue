@@ -23,8 +23,20 @@ defineSlots<{
 // Before `useDragResize()`: it measures the page when mounted, and the styles must already be there.
 onMounted(() => ensureStyles(document));
 
-const { root, content, isActive, isDragging, isResizing, rootAttrs, contentAttrs, handleAttrs, moveTo, resizeTo, cancel } =
-  useDragResize(props, emit as DragResizeEmit);
+const {
+  root,
+  content,
+  isActive,
+  isDragging,
+  isResizing,
+  rootAttrs,
+  contentAttrs,
+  handleAttrs,
+  announcement,
+  moveTo,
+  resizeTo,
+  cancel,
+} = useDragResize(props, emit as DragResizeEmit);
 
 defineExpose<DragResizeMethods>({ moveTo, resizeTo, cancel });
 
@@ -60,5 +72,6 @@ function handleStyle() {
       :class="[`vdr-stick-${stick} vdr-handle-${stick}`, { 'not-resizable': !isResizable }]"
       :style="handleStyle()"
     ></div>
+    <span v-if="isActive && keyboard" class="vdr-live" aria-live="polite">{{ announcement }}</span>
   </div>
 </template>

@@ -10,11 +10,14 @@ import {
   shallowRef,
   toValue,
   watch,
+  type ComputedRef,
   type CSSProperties,
+  type HTMLAttributes,
   type MaybeRefOrGetter,
+  type Ref,
 } from 'vue';
-import { fitRect, moveRect, resizeRect, type Bounds, type Grid, type Rect } from './geometry';
-import type { Axis, DragResizeEmits, DragResizeMethods, DragResizeProps, DragResizeRect, GestureEvent, Handle } from './types';
+import { fitRect, handleGaps, moveRect, resizeRect, sideX, sideY, type Bounds, type Grid, type Rect } from './geometry';
+import type { DragResizeEmits, DragResizeMethods, DragResizeProps, DragResizeRect, GestureEvent, Handle } from './types';
 
 export const ALL_HANDLES: Handle[] = ['tl', 'tm', 'tr', 'mr', 'br', 'bm', 'bl', 'ml'];
 
@@ -53,6 +56,36 @@ export type UseDragResizeOptions = Omit<DragResizeProps, 'stickSize' | 'contentC
 /** Receives every event of `useDragResize()`, with the same names and arguments as the component's events. */
 export type DragResizeEmit = <K extends keyof DragResizeEmits>(event: K, ...args: DragResizeEmits[K]) => void;
 
+/** What `useDragResize()` returns. */
+export interface UseDragResizeReturn extends DragResizeMethods {
+  /** Template ref of the outer element, which carries the position. */
+  root: Ref<HTMLElement | null>;
+  /** Template ref of the inner element, which carries the size. */
+  content: Ref<HTMLElement | null>;
+  /** Position and size, the same numbers as in the events. */
+  rect: ComputedRef<DragResizeRect>;
+  isActive: Readonly<Ref<boolean>>;
+  isDragging: Readonly<Ref<boolean>>;
+  isResizing: Readonly<Ref<boolean>>;
+  /**
+   * Style, ARIA attributes and listeners of the outer element. The element must be absolutely positioned.
+   * @example <div ref="root" v-bind="rootAttrs">
+   */
+  rootAttrs: ComputedRef<HTMLAttributes>;
+  /**
+   * Style of the inner element.
+   * @example <div ref="content" v-bind="contentAttrs">
+   */
+  contentAttrs: ComputedRef<HTMLAttributes>;
+  /**
+   * Style, ARIA attributes and listeners of one resize handle. Show the handles while `isActive` is true.
+   * @example <div v-for="handle in handles" v-bind="handleAttrs(handle)">
+   */
+  handleAttrs(handle: Handle): HTMLAttributes;
+  /** What to tell a screen reader after a change from the keyboard. Put it into an element with `aria-live="polite"`. */
+  announcement: Readonly<Ref<string>>;
+}
+
 type Side = keyof Rect;
 const SIDES: Side[] = ['x', 'y', 'w', 'h'];
 
@@ -66,6 +99,36 @@ const ARROWS: Record<string, [dx: number, dy: number]> = {
   ArrowDown: [0, 1],
 };
 
+const HANDLE_LABELS: Record<Handle, string> = {
+  tl: 'Resize from top left',
+  tm: 'Resize from top',
+  tr: 'Resize from top right',
+  mr: 'Resize from right',
+  br: 'Resize from bottom right',
+  bm: 'Resize from bottom',
+  bl: 'Resize from bottom left',
+  ml: 'Resize from left',
+};
+
+/** How long the keyboard must be quiet before the result is announced. */
+const ANNOUNCE_DELAY = 300;
+
+interface Point {
+  x: number;
+  y: number;
+}
+
+/** Position on the page, so that scrolling during a drag counts. The same as `pageX`, which test environments may lack. */
+function pointOf(event: PointerEvent): Point {
+  return { x: event.clientX + (event.view ?? window).scrollX, y: event.clientY + (event.view ?? window).scrollY };
+}
+
+/** A state to return to. */
+interface Snapshot {
+  rect: Rect;
+  auto: { w: boolean; h: boolean };
+}
+
 interface Gesture {
   kind: 'drag' | 'resize';
   /** False between the press and the moment the pointer has moved far enough. */
@@ -73,12 +136,10 @@ interface Gesture {
   start: Rect;
   startAuto: { w: boolean; h: boolean };
   handle?: Handle;
-  /** Set by the keyboard: only the pressed direction moves. */
-  axis?: Axis;
   /** Missing for keyboard gestures. */
-  pointer?: { id: number; pageX: number; pageY: number; target: Element };
+  pointer?: Point & { id: number; target: Element };
   /** The last step, to repeat it when the limits change. */
-  last?: { pageX: number; pageY: number; event: GestureEvent };
+  last?: Point & { event: PointerEvent };
   /** Removes the document listeners of this gesture. */
   listeners: AbortController;
 }
@@ -150,11 +211,13 @@ function swallowNextClick(doc: Document) {
 }
 
 /**
- * The engine behind `<VueDragResize>`: state, pointer and keyboard gestures, without markup or styles.
+ * The engine behind `<VueDragResize>`: state, pointer and keyboard gestures, without markup or styles. For blocks with your
+ * own markup.
  *
  * Bind `root` and `rootAttrs` to an absolutely positioned element, `content` and `contentAttrs` to the element inside it
  * that carries the size, and `handleAttrs(handle)` to every resize handle.
  *
+ * @experimental The names of the options are stable, the returned object may change in 3.1.
  * @param options The component's props as a plain object, a reactive object, a ref or a getter.
  * @param emit Called with the event name and its arguments.
  * @example
@@ -163,10 +226,11 @@ function swallowNextClick(doc: Document) {
  *   (event, ...args) => console.log(event, args),
  * );
  */
-export function useDragResize(options: MaybeRefOrGetter<UseDragResizeOptions>, emit: DragResizeEmit = () => {}) {
-  /** Outer element: position. */
+export function useDragResize(
+  options: MaybeRefOrGetter<UseDragResizeOptions>,
+  emit: DragResizeEmit = () => {},
+): UseDragResizeReturn {
   const root = ref<HTMLElement | null>(null);
-  /** Inner element: size. */
   const content = ref<HTMLElement | null>(null);
 
   function opt<K extends keyof typeof DEFAULTS>(key: K): NonNullable<UseDragResizeOptions[K]> {
@@ -356,14 +420,14 @@ export function useDragResize(options: MaybeRefOrGetter<UseDragResizeOptions>, e
 
   // --- Gestures: one life cycle for pointer and keyboard --------------------------------------------------------------
 
-  function createGesture(init: Pick<Gesture, 'kind' | 'handle' | 'axis' | 'pointer'>): Gesture {
+  function createGesture(init: Pick<Gesture, 'kind' | 'handle' | 'pointer'>): Gesture {
     return { ...init, started: false, start: rect.value, startAuto: { ...auto }, listeners: new AbortController() };
   }
 
-  /** Where the block would be if the gesture had moved by `dx`, `dy` in the parent's coordinates. */
-  function preview(g: Gesture, dx: number, dy: number): Rect {
+  /** Where the block would be after a move or a resize by `dx`, `dy`. The keyboard changes only one `direction`. */
+  function preview(g: Gesture, dx: number, dy: number, direction?: 'x' | 'y'): Rect {
     if (g.kind === 'drag') {
-      return moveRect(g.start, dx, dy, { axis: g.axis ?? opt('axis'), grid: grid(), bounds: bounds() });
+      return moveRect(g.start, dx, dy, { axis: direction ?? opt('axis'), grid: grid(), bounds: bounds() });
     }
     return resizeRect(g.start, g.handle!, dx, dy, {
       minW: opt('minw'),
@@ -373,6 +437,7 @@ export function useDragResize(options: MaybeRefOrGetter<UseDragResizeOptions>, e
       grid: grid(),
       bounds: bounds(),
       keepRatio: opt('aspectRatio'),
+      lead: direction,
     });
   }
 
@@ -398,8 +463,7 @@ export function useDragResize(options: MaybeRefOrGetter<UseDragResizeOptions>, e
     else emit('resizestart', outerRect(), event);
   }
 
-  function change(g: Gesture, dx: number, dy: number, event: GestureEvent) {
-    const next = preview(g, dx, dy);
+  function change(g: Gesture, next: Rect, event: GestureEvent) {
     // A side that the user has resized is not `auto` any more. The other one keeps following the content.
     if (next.w !== g.start.w) auto.w = false;
     if (next.h !== g.start.h) auto.h = false;
@@ -432,8 +496,19 @@ export function useDragResize(options: MaybeRefOrGetter<UseDragResizeOptions>, e
     if (!g) return;
     release(g);
     if (!g.started) return;
-    if (g.pointer) swallowNextClick(g.pointer.target.ownerDocument);
+    if (g.pointer) {
+      swallowNextClick(g.pointer.target.ownerDocument);
+      escapeTo = snapshot();
+    }
     sendStop(g, event);
+  }
+
+  function restoreAuto(was: Snapshot['auto']) {
+    for (const side of ['w', 'h'] as const) {
+      // `v-model` has already received a number, so it gets the old size as a number too.
+      auto[side] = was[side] && !isControlled(side);
+      if (auto[side]) known[side] = 'auto';
+    }
   }
 
   function cancelGesture(event?: GestureEvent) {
@@ -446,12 +521,8 @@ export function useDragResize(options: MaybeRefOrGetter<UseDragResizeOptions>, e
       const doc = g.pointer.target.ownerDocument;
       doc.addEventListener('pointerup', () => swallowNextClick(doc), { capture: true, once: true });
     }
-    for (const side of ['w', 'h'] as const) {
-      // `v-model` has already received a number, so it gets the old size as a number too.
-      auto[side] = g.startAuto[side] && !isControlled(side);
-      if (auto[side]) known[side] = 'auto';
-    }
     changedInGesture.clear();
+    restoreAuto(g.startAuto);
     wanted = g.start;
     commit(g.start);
     sendStop(g, event);
@@ -472,10 +543,15 @@ export function useDragResize(options: MaybeRefOrGetter<UseDragResizeOptions>, e
     return !dragHandle || matches(dragHandle);
   }
 
+  /** An inactive block becomes active on the press, unless this is turned off. */
+  function canDrag(): boolean {
+    return opt('isDraggable') && opt('axis') !== 'none' && (isActive.value || !opt('preventActiveBehavior'));
+  }
+
   function press(kind: Gesture['kind'], event: PointerEvent, handle?: Handle) {
     const target = event.currentTarget as Element;
     const id = event.pointerId;
-    const g = createGesture({ kind, handle, pointer: { id, pageX: event.pageX, pageY: event.pageY, target } });
+    const g = createGesture({ kind, handle, pointer: { ...pointOf(event), id, target } });
     gesture = g;
 
     const doc = target.ownerDocument;
@@ -489,7 +565,8 @@ export function useDragResize(options: MaybeRefOrGetter<UseDragResizeOptions>, e
     });
     on('pointerup', (ev) => {
       const seen = g.last ?? g.pointer!;
-      if (ev.pageX !== seen.pageX || ev.pageY !== seen.pageY) trackPointer(g, ev);
+      const now = pointOf(ev);
+      if (now.x !== seen.x || now.y !== seen.y) trackPointer(g, ev);
       finish(ev);
     });
     on('pointercancel', finish);
@@ -497,12 +574,12 @@ export function useDragResize(options: MaybeRefOrGetter<UseDragResizeOptions>, e
   }
 
   function trackPointer(g: Gesture, event: PointerEvent) {
-    track(g, { pageX: event.pageX, pageY: event.pageY, event });
+    track(g, { ...pointOf(event), event });
   }
 
   function track(g: Gesture, last: NonNullable<Gesture['last']>) {
-    const dx = last.pageX - g.pointer!.pageX;
-    const dy = last.pageY - g.pointer!.pageY;
+    const dx = last.x - g.pointer!.x;
+    const dy = last.y - g.pointer!.y;
     if (!g.started) {
       const distance = Math.hypot(dx, dy);
       if (distance === 0 || (g.kind === 'drag' && distance < opt('dragThreshold'))) return;
@@ -510,7 +587,7 @@ export function useDragResize(options: MaybeRefOrGetter<UseDragResizeOptions>, e
       if (gesture !== g) return; // cancelled in the start event
     }
     g.last = last;
-    change(g, dx / (opt('parentScaleX') || 1), dy / (opt('parentScaleY') || 1), last.event);
+    change(g, preview(g, dx / (opt('parentScaleX') || 1), dy / (opt('parentScaleY') || 1)), last.event);
   }
 
   /** True if another finger is already holding this block. */
@@ -528,8 +605,7 @@ export function useDragResize(options: MaybeRefOrGetter<UseDragResizeOptions>, e
     setActiveByUser(true);
     if (event.button !== 0) return;
     emit('clicked', event);
-    if (!isActive.value || !opt('isDraggable') || opt('axis') === 'none') return;
-    if (isDragArea(path[0] as Element)) press('drag', event);
+    if (canDrag() && isDragArea(path[0] as Element)) press('drag', event);
   }
 
   function onHandlePointerdown(handle: Handle, event: PointerEvent) {
@@ -540,68 +616,120 @@ export function useDragResize(options: MaybeRefOrGetter<UseDragResizeOptions>, e
 
   /** Otherwise the browser would start its own drag of an image or a link and take the pointer away. */
   function onNativeDragstart(event: DragEvent) {
-    if (gesture) event.preventDefault();
+    if (canDrag() && isDragArea(event.target as Element)) event.preventDefault();
   }
 
   // --- Keyboard -------------------------------------------------------------------------------------------------------
 
+  /** Where Escape brings the block after it was changed from the keyboard. */
+  let escapeTo: Snapshot | null = null;
+
+  function snapshot(): Snapshot {
+    return { rect: rect.value, auto: { ...auto } };
+  }
+
+  function onFocusin(event: FocusEvent) {
+    // Moving between the block and its own handles is not a new visit.
+    if (!root.value!.contains(event.relatedTarget as Node | null)) escapeTo = snapshot();
+  }
+
+  /** Escape while the pointer is down. */
   function onEscape(event: KeyboardEvent) {
     if (event.key !== 'Escape' || !opt('keyboard') || !gesture?.started) return;
     event.preventDefault();
     cancelGesture(event);
   }
 
-  function canMoveAlong(axis: 'x' | 'y'): boolean {
-    return opt('isDraggable') && (opt('axis') === 'both' || opt('axis') === axis);
+  function isSame(a: Rect, b: Rect): boolean {
+    return SIDES.every((side) => a[side] === b[side]);
   }
 
-  function canResizeAlong(axis: 'x' | 'y'): boolean {
-    const handles = toValue(options).sticks ?? ALL_HANDLES;
-    return opt('isResizable') && handles.some((handle) => (axis === 'x' ? handle[1] : handle[0]) !== 'm');
-  }
-
-  function onKeydown(event: KeyboardEvent) {
-    const arrow = ARROWS[event.key];
-    // Keys pressed in a field or a button inside the block belong to that element.
-    if (!arrow || event.target !== event.currentTarget || event.ctrlKey || event.metaKey) return;
-    if (!opt('keyboard') || !isActive.value || gesture) return;
-
-    const axis = arrow[0] ? 'x' : 'y';
-    const resize = event.altKey;
-    if (!(resize ? canResizeAlong(axis) : canMoveAlong(axis))) return;
+  /** Every key press is a complete gesture with the same events as a gesture of the pointer. */
+  function step(g: Gesture, next: Rect, event: KeyboardEvent, was?: Snapshot['auto']) {
     event.preventDefault();
-
-    const step = grid()[axis] || (event.shiftKey ? 10 : 1);
-    let dx = arrow[0] * step;
-    let dy = arrow[1] * step;
-    let handle: Handle = axis === 'x' ? 'mr' : 'bm';
-    if (resize && opt('aspectRatio')) {
-      // The top left corner stays in place; `Infinity` lets the pressed direction lead.
-      handle = 'br';
-      if (axis === 'x') dy = Infinity;
-      else dx = Infinity;
-    }
-
-    measureContent();
-    const g = createGesture({ kind: resize ? 'resize' : 'drag', handle, axis });
-    const next = preview(g, dx, dy);
-    if (SIDES.every((side) => next[side] === g.start[side])) return;
+    if (isSame(next, g.start)) return;
     gesture = g;
     begin(g, event);
-    if (gesture === g) change(g, dx, dy, event);
+    if (gesture === g) change(g, next, event);
+    if (was) restoreAuto(was);
     if (gesture === g) finish(event);
+    announceLater();
+  }
+
+  function onKeydown(event: KeyboardEvent, handle?: Handle) {
+    // Keys pressed in a field, a button or another block inside this one belong to that element.
+    if (event.target !== event.currentTarget || !opt('keyboard') || !isActive.value || gesture) return;
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    measureContent();
+
+    if (event.key === 'Escape') {
+      if (!escapeTo || isSame(escapeTo.rect, rect.value)) return;
+      const resized = escapeTo.rect.w !== rect.value.w || escapeTo.rect.h !== rect.value.h;
+      step(createGesture({ kind: resized ? 'resize' : 'drag' }), escapeTo.rect, event, escapeTo.auto);
+      return;
+    }
+
+    // A handle is a button for screen readers, but there is nothing to press. Space must not scroll the page either.
+    if (handle && event.key === ' ') event.preventDefault();
+
+    const arrow = ARROWS[event.key];
+    if (!arrow) return;
+    const direction = arrow[0] ? 'x' : 'y';
+    if (handle) {
+      if (!opt('isResizable') || (direction === 'x' ? sideX(handle) : sideY(handle)) === 0) return;
+    } else if (!opt('isDraggable') || (opt('axis') !== 'both' && opt('axis') !== direction)) {
+      return;
+    }
+    const distance = (grid()[direction] || 1) * (event.shiftKey ? 10 : 1);
+    const g = createGesture({ kind: handle ? 'resize' : 'drag', handle });
+    step(g, preview(g, arrow[0] * distance, arrow[1] * distance, direction), event);
   }
 
   const keyShortcuts = computed(() => {
     if (!opt('keyboard')) return undefined;
-    const along = (allowed: (axis: 'x' | 'y') => boolean) => [
-      ...(allowed('x') ? ['ArrowLeft', 'ArrowRight'] : []),
-      ...(allowed('y') ? ['ArrowUp', 'ArrowDown'] : []),
+    const axis = opt('isDraggable') ? opt('axis') : 'none';
+    const keys = [
+      ...(axis === 'both' || axis === 'x' ? ['ArrowLeft', 'ArrowRight'] : []),
+      ...(axis === 'both' || axis === 'y' ? ['ArrowUp', 'ArrowDown'] : []),
     ];
-    const move = along(canMoveAlong);
-    const resize = along(canResizeAlong).map((key) => `Alt+${key}`);
-    return [...move, ...move.map((key) => `Shift+${key}`), ...resize].join(' ') || undefined;
+    return [...keys, ...keys.map((key) => `Shift+${key}`), 'Escape'].join(' ');
   });
+
+  const announcement = ref('');
+  let announceTimer: ReturnType<typeof setTimeout> | undefined;
+
+  function announceLater() {
+    clearTimeout(announceTimer);
+    announceTimer = setTimeout(() => {
+      const box = outerRect();
+      announcement.value =
+        toValue(options).ariaValueText?.(box) ?? `x ${box.left}, y ${box.top}, width ${box.width}, height ${box.height}`;
+    }, ANNOUNCE_DELAY);
+  }
+
+  // --- Touch ----------------------------------------------------------------------------------------------------------
+
+  /** Elements that match `dragHandle`. They must not scroll the page, and the rest of the block must. */
+  const touchHandles = new Set<HTMLElement>();
+
+  function updateTouchHandles() {
+    for (const el of touchHandles) el.style.removeProperty('touch-action');
+    touchHandles.clear();
+    const { dragHandle } = toValue(options);
+    if (!dragHandle || !canDrag()) return;
+    for (const el of root.value?.querySelectorAll<HTMLElement>(dragHandle) ?? []) {
+      el.style.setProperty('touch-action', 'none');
+      touchHandles.add(el);
+    }
+  }
+
+  watch(() => [toValue(options).dragHandle, canDrag()], updateTouchHandles, { flush: 'post' });
+
+  function bodyTouchAction(): CSSProperties['touchAction'] {
+    if (!canDrag() || toValue(options).dragHandle) return undefined;
+    // The direction in which the block cannot move is left for scrolling the page.
+    return opt('axis') === 'x' ? 'pan-y' : opt('axis') === 'y' ? 'pan-x' : 'none';
+  }
 
   // --- Methods --------------------------------------------------------------------------------------------------------
 
@@ -631,9 +759,15 @@ export function useDragResize(options: MaybeRefOrGetter<UseDragResizeOptions>, e
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(onLayoutChange);
     if (el.parentElement) observer?.observe(el.parentElement);
     if (content.value) observer?.observe(content.value);
+    // Handles that appear later.
+    const mutations = new MutationObserver(() => toValue(options).dragHandle && updateTouchHandles());
+    mutations.observe(el, { childList: true, subtree: true });
+    updateTouchHandles();
     stopWatching = () => {
       unregister();
       observer?.disconnect();
+      mutations.disconnect();
+      clearTimeout(announceTimer);
     };
     onLayoutChange();
     if (isActive.value) emit('activated');
@@ -646,11 +780,13 @@ export function useDragResize(options: MaybeRefOrGetter<UseDragResizeOptions>, e
 
   // --- Bindings -------------------------------------------------------------------------------------------------------
 
-  /** For the outer element: `<div ref="root" v-bind="rootAttrs">`. */
   const rootAttrs = computed(() => {
-    const canDrag = opt('isDraggable') && opt('axis') !== 'none' && (isActive.value || !opt('preventActiveBehavior'));
-    const style: CSSProperties = { left: `${rect.value.x}px`, top: `${rect.value.y}px`, zIndex: opt('z') };
-    if (canDrag) style.touchAction = 'none';
+    const style: CSSProperties = {
+      left: `${rect.value.x}px`,
+      top: `${rect.value.y}px`,
+      zIndex: opt('z'),
+      touchAction: bodyTouchAction(),
+    };
     if (auto.w) {
       // Plain `auto` would squeeze the block when it comes close to the right edge of the parent.
       style.width = 'max-content';
@@ -664,13 +800,13 @@ export function useDragResize(options: MaybeRefOrGetter<UseDragResizeOptions>, e
       'aria-label': toValue(options).ariaLabel,
       'aria-keyshortcuts': keyShortcuts.value,
       onPointerdown,
-      onKeydown,
+      onKeydown: (event: KeyboardEvent) => onKeydown(event),
       onFocus,
+      onFocusin,
       onDragstart: onNativeDragstart,
     };
   });
 
-  /** For the inner element: `<div ref="content" v-bind="contentAttrs">`. */
   const contentAttrs = computed(() => ({
     style: {
       width: auto.w ? 'auto' : `${rect.value.w}px`,
@@ -678,19 +814,24 @@ export function useDragResize(options: MaybeRefOrGetter<UseDragResizeOptions>, e
     },
   }));
 
-  /** For each handle: `<div v-for="handle in handles" v-bind="handleAttrs(handle)">`. Show handles while `isActive`. */
+  /** Distance between neighboring handles, the limit for their press areas. */
+  const gaps = computed(() => handleGaps(rect.value, toValue(options).sticks ?? ALL_HANDLES));
+
   function handleAttrs(handle: Handle) {
+    const byKeyboard = opt('keyboard') && isActive.value && opt('isResizable');
     return {
-      'aria-hidden': true,
-      style: { touchAction: 'none' } satisfies CSSProperties,
+      ...(byKeyboard
+        ? { tabindex: 0, role: 'button', 'aria-label': HANDLE_LABELS[handle] }
+        : { 'aria-hidden': true as const }),
+      style: { touchAction: 'none', '--vdr-gap-x': `${gaps.value.x}px`, '--vdr-gap-y': `${gaps.value.y}px` } as CSSProperties,
       onPointerdown: (event: PointerEvent) => onHandlePointerdown(handle, event),
+      onKeydown: (event: KeyboardEvent) => onKeydown(event, handle),
     };
   }
 
   return {
     root,
     content,
-    /** Position and size as sent with the events. */
     rect: computed(outerRect),
     isActive: readonly(isActive),
     isDragging: readonly(isDragging),
@@ -698,6 +839,7 @@ export function useDragResize(options: MaybeRefOrGetter<UseDragResizeOptions>, e
     rootAttrs,
     contentAttrs,
     handleAttrs,
+    announcement: readonly(announcement),
     ...methods,
   };
 }

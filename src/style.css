@@ -30,9 +30,8 @@
 /* Handles. The size is divided by the scale of the parent, so that it looks the same at any zoom. */
 .vdr-stick {
   --vdr-hit: 24px;
-  --vdr-hit-shift: 0px;
-  --vdr-hit-x: 0;
-  --vdr-hit-y: 0;
+  --vdr-out-x: 0;
+  --vdr-out-y: 0;
   --vdr-w: calc(var(--vdr-handle-size, 8px) / var(--vdr-scale-x, 1));
   --vdr-h: calc(var(--vdr-handle-size, 8px) / var(--vdr-scale-y, 1));
   position: absolute;
@@ -51,32 +50,40 @@
   display: none;
 }
 
-/* Invisible area that reacts to a press. */
+.vdr-stick:focus-visible {
+  outline: 2px solid #1a73e8;
+  outline-offset: 1px;
+}
+
+/*
+ * Invisible area that reacts to a press: 24 pixels, 44 for fingers, but not more than the distance to the next handle.
+ * It takes at most 12 pixels inside the block and grows outwards, so that a small block can still be grabbed in the middle.
+ */
 .vdr-stick::after {
+  --vdr-area-w: min(var(--vdr-hit) / var(--vdr-scale-x, 1), var(--vdr-gap-x, 100vw));
+  --vdr-area-h: min(var(--vdr-hit) / var(--vdr-scale-y, 1), var(--vdr-gap-y, 100vh));
   content: '';
   position: absolute;
   top: 50%;
   left: 50%;
-  width: max(100%, var(--vdr-hit) / var(--vdr-scale-x, 1));
-  height: max(100%, var(--vdr-hit) / var(--vdr-scale-y, 1));
+  width: max(100%, var(--vdr-area-w));
+  height: max(100%, var(--vdr-area-h));
   transform: translate(
-    calc(-50% + var(--vdr-hit-x) * var(--vdr-hit-shift) / var(--vdr-scale-x, 1)),
-    calc(-50% + var(--vdr-hit-y) * var(--vdr-hit-shift) / var(--vdr-scale-y, 1))
+    calc(-50% + var(--vdr-out-x) * max(0px, (var(--vdr-area-w) - 24px / var(--vdr-scale-x, 1)) / 2)),
+    calc(-50% + var(--vdr-out-y) * max(0px, (var(--vdr-area-h) - 24px / var(--vdr-scale-y, 1)) / 2))
   );
 }
 
-/* For fingers the area is larger and grows outwards, so that a small block can still be grabbed in the middle. */
 @media (pointer: coarse) {
   .vdr-stick {
     --vdr-hit: 44px;
-    --vdr-hit-shift: 10px;
   }
 }
 
 .vdr-stick-tl,
 .vdr-stick-tm,
 .vdr-stick-tr {
-  --vdr-hit-y: -1;
+  --vdr-out-y: -1;
   top: calc(var(--vdr-h) / -2);
 }
 
@@ -90,14 +97,14 @@
 .vdr-stick-bl,
 .vdr-stick-bm,
 .vdr-stick-br {
-  --vdr-hit-y: 1;
+  --vdr-out-y: 1;
   bottom: calc(var(--vdr-h) / -2);
 }
 
 .vdr-stick-tl,
 .vdr-stick-ml,
 .vdr-stick-bl {
-  --vdr-hit-x: -1;
+  --vdr-out-x: -1;
   left: calc(var(--vdr-w) / -2);
 }
 
@@ -111,7 +118,7 @@
 .vdr-stick-tr,
 .vdr-stick-mr,
 .vdr-stick-br {
-  --vdr-hit-x: 1;
+  --vdr-out-x: 1;
   right: calc(var(--vdr-w) / -2);
 }
 
@@ -123,4 +130,14 @@
 .vdr-stick-tr,
 .vdr-stick-bl {
   cursor: nesw-resize;
+}
+
+/* Text for screen readers only. */
+.vdr-live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }

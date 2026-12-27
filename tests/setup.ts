@@ -53,6 +53,8 @@ if (typeof window !== 'undefined') {
   });
 
   enableAutoUnmount(afterEach);
+  // The click after a drag is swallowed until the next task. Do not let that reach the next test.
+  afterEach(() => new Promise<void>((resolve) => setTimeout(resolve)));
   // Any Vue warning is a failure.
   config.global.config.warnHandler = (message) => {
     throw new Error(`[Vue warn] ${message}`);

@@ -203,7 +203,8 @@ export interface DragResizeProps {
    */
   dragThreshold?: number;
   /**
-   * Keyboard control: arrows move, Shift+arrows move by 10, Alt+arrows resize, Escape cancels the current gesture.
+   * Keyboard control. Arrows on the focused block move it, arrows on a focused handle resize it by that handle. The step is
+   * 1 pixel or one grid cell, with Shift 10 times more. Escape brings the block back to where it was.
    * @default true
    * @example :keyboard="false"
    */
@@ -214,6 +215,12 @@ export interface DragResizeProps {
    * @example aria-label="Company logo"
    */
   ariaLabel?: string;
+  /**
+   * Text that a screen reader says after the block was changed from the keyboard.
+   * @default (rect) => `x ${rect.left}, y ${rect.top}, width ${rect.width}, height ${rect.height}`
+   * @example :ariaValueText="(rect) => `${rect.width} by ${rect.height} pixels`"
+   */
+  ariaValueText?: (rect: DragResizeRect) => string;
 }
 
 /** Browser event behind a gesture. Missing when the gesture was ended from code by `cancel()`. */
