@@ -1,6 +1,8 @@
 /**
  * One test (or more) per issue of the old versions. The number in the title is the issue on GitHub.
- * Every test here describes behavior that was broken in 1.5.4 or 2.0.3.
+ *
+ * Most of these tests fail on 2.0.3. A few pass there too and only guard the behavior that was asked about or promised in the
+ * issue: #179, #60, #88, #35, #190, the limits by `parentW` and `parentH`, nested blocks.
  */
 import { mount } from '@vue/test-utils';
 import { describe, expect, it, vi } from 'vitest';
@@ -12,6 +14,7 @@ import {
   click,
   drag,
   GESTURE_EVENTS,
+  layout,
   models,
   mountBlock,
   pointer,
@@ -275,6 +278,8 @@ describe('fields, links and text inside the block', () => {
 
   it.each(['textarea', 'select', 'option'])('#51 the same for %s', async (tag) => {
     const { el, sent } = mountBlock({}, field(tag));
+    expect(pointer(inner(el), 'pointerdown').defaultPrevented).toBe(false);
+    pointer(inner(el), 'pointerup');
     await drag(inner(el), 50, 50);
     expect(sent('dragstart')).toEqual([]);
   });
@@ -332,7 +337,10 @@ describe('fields, links and text inside the block', () => {
   it('#67 a checkbox inside the block can be tapped', () => {
     const { el } = mountBlock({}, () => h('input', { type: 'checkbox', class: 'field' }));
     const checkbox = inner(el) as HTMLInputElement;
-    expect(click(checkbox, { pointerType: 'touch' })).toBe(true);
+    // A prevented press would take the click away on a touch screen.
+    expect(pointer(checkbox, 'pointerdown', 5, 5, { pointerType: 'touch' }).defaultPrevented).toBe(false);
+    pointer(checkbox, 'pointerup', 5, 5, { pointerType: 'touch' });
+    checkbox.click();
     expect(checkbox.checked).toBe(true);
   });
 
@@ -478,10 +486,8 @@ describe('dragHandle and dragCancel', () => {
 
 describe('size of the parent', () => {
   it('#2 a parent that was hidden at first sets the limits when it is shown', async () => {
-    const host = document.createElement('div');
-    document.body.append(host);
+    layout.parent = { w: 0, h: 0 };
     const { el, box } = mountBlock({ x: 30, y: 30, w: 100, h: 100, parentLimitation: true });
-    await resizeParent(0, 0);
     expect(box()).toEqual([30, 30, 100, 100]);
     await resizeParent(500, 400);
     await drag(el, 900, 900);
