@@ -3,7 +3,11 @@
   "compilerOptions": {
     "noEmit": true,
     "types": [],
-    "lib": ["ES2022", "DOM", "DOM.Iterable"]
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "paths": {
+      "vue-drag-resize": ["./src/index.ts"],
+      "vue-drag-resize/style.css": ["./src/style.css"]
+    }
   },
-  "include": ["src", "tests", "playground", "*.config.ts"]
+  "include": ["src", "tests", "examples", "playground", "*.config.ts"]
 }

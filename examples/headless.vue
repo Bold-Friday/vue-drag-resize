@@ -8,7 +8,7 @@
  * - every handle gets `handleAttrs(handle)` and is shown only while the block is active.
  */
 import { reactive } from 'vue';
-import { useDragResize, type Handle } from '../src';
+import { useDragResize, type Handle } from 'vue-drag-resize';
 
 const handles: Handle[] = ['br'];
 const frame = reactive({ x: 20, y: 20, w: 160, h: 90, minw: 80, minh: 45, aspectRatio: true, sticks: handles, ariaLabel: 'Frame' });
