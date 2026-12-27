@@ -240,6 +240,7 @@ Size and package:
 
 - TypeScript stays on 6 until `vue-tsc` works with 7. `dependabot.yml` skips the major version for this reason.
 - `overrides` in `package.json` lifts `glob` and `minimatch`, which come with `js-beautify` from `@vue/test-utils`: the versions that it asks for have warnings, and Dependabot cannot update them. Remove it when `npm audit` is clean without it.
+- `.gitattributes` keeps the ends of lines the same on Windows: the tests compare the generated files with the text on the disk.
 - The actions in the workflows are fixed by the hash of the commit, with the version in a comment. Dependabot updates both. It does not see the version of npm in `release.yml`: that one is changed by hand.
 - The type of the component is written by hand (`VueDragResizeComponent` in `src/types.ts`). The generated `DefineComponent` does not fit Vue 3.3 and 3.4, and the component silently becomes `any` there.
 - `attw` reports any CSS in `exports`, so `style.css` is excluded in `lint:pkg`. `style.d.ts` lies next to it for TypeScript.
