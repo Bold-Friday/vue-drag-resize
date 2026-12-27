@@ -96,9 +96,19 @@ describe('the examples do what the text says', () => {
     expect(boxOf(blocks(document)[0]!)).toEqual([60, 40, 320, 240]);
   });
 
+  it('crop: the button is off until the picture is loaded', async () => {
+    const wrapper = open('crop');
+    expect(button(wrapper, 'Crop').element.disabled).toBe(true);
+    await wrapper.find('.stage img').trigger('load');
+    expect(button(wrapper, 'Crop').element.disabled).toBe(false);
+  });
+
   it('signature: the result is in PDF points from the bottom left corner', async () => {
     const wrapper = open('signature');
     expect(JSON.parse(wrapper.find('pre').text())).toEqual({ x: 326, y: 91, width: 213, height: 71 });
+    // To the bottom edge of the page: 594 - 50 - 480.
+    await drag(blocks(document)[0]!, 0, 64);
+    expect(JSON.parse(wrapper.find('pre').text())).toEqual({ x: 326, y: 0, width: 213, height: 71 });
   });
 
   it('zoom: the block follows the pointer at any zoom', async () => {
@@ -145,6 +155,67 @@ describe('the examples do what the text says', () => {
     await key(block, 'ArrowLeft', { shiftKey: true });
     await key(block, 'ArrowLeft', { shiftKey: true });
     expect(boxOf(block)).toEqual([40, 40, 220, 120]);
+  });
+
+  it.each([51, 65, 70])('buttons: from a width of %i the block gets to 50 and not below it', async (width) => {
+    const wrapper = open('buttons');
+    const block = blocks(document)[0]!;
+    const narrower = button(wrapper, 'Narrower');
+    block.focus(); // the handles work only in an active block
+    await drag(block.querySelector('.vdr-stick-mr')!, width - 200, 0);
+    expect(boxOf(block)[2]).toBe(width);
+    await narrower.trigger('click');
+    expect(boxOf(block)[2]).toBe(50);
+    expect(narrower.element.disabled).toBe(true);
+  });
+
+  it('buttons: with a step of 1 any number can be reached', async () => {
+    const wrapper = open('buttons');
+    await button(wrapper, 'Step: 20').trigger('click');
+    for (let i = 0; i < 3; i++) await button(wrapper, 'Right').trigger('click');
+    expect(boxOf(blocks(document)[0]!)).toEqual([43, 40, 200, 120]);
+  });
+
+  it('toolbar: the button outside deletes the selected note, though the press has made it inactive', async () => {
+    const wrapper = open('toolbar');
+    const remove = wrapper.find('button').element;
+    expect(remove.disabled).toBe(true);
+    await drag(blocks(document)[1]!, 10, 0);
+    expect(boxOf(blocks(document)[1]!)).toEqual([250, 120, 160, 80]);
+    pointer(remove, 'pointerdown');
+    await Vue.nextTick();
+    expect(blocks(document)[1]!.className).toContain('inactive');
+    expect(blocks(document)[1]!.classList).toContain('selected');
+    expect(remove.disabled).toBe(false);
+    pointer(remove, 'pointerup');
+    remove.click();
+    await Vue.nextTick();
+    expect(blocks(document).map((block) => block.textContent!.trim())).toEqual(['First note']);
+    expect(remove.disabled).toBe(true);
+  });
+
+  it('toolbar: a press on the empty board clears the selection, Tab selects, the Delete key deletes', async () => {
+    const wrapper = open('toolbar');
+    blocks(document)[0]!.focus();
+    await Vue.nextTick();
+    expect(wrapper.find('button').element.disabled).toBe(false);
+    pointer(wrapper.find('.board').element, 'pointerdown');
+    await Vue.nextTick();
+    expect(wrapper.find('button').element.disabled).toBe(true);
+    blocks(document)[1]!.focus();
+    await key(blocks(document)[1]!, 'Delete');
+    expect(blocks(document).map((block) => block.textContent!.trim())).toEqual(['First note']);
+  });
+
+  it('controlled: Escape after the arrows is one more step for Undo', async () => {
+    const wrapper = open('controlled');
+    const block = blocks(document)[0]!;
+    block.focus();
+    await Vue.nextTick();
+    for (const name of ['ArrowRight', 'ArrowRight', 'Escape']) await key(block, name);
+    expect(boxOf(block)).toEqual([40, 40, 200, 120]);
+    await button(wrapper, 'Undo').trigger('click');
+    expect(boxOf(block)).toEqual([42, 40, 200, 120]);
   });
 
   it('script-tag.html: works with the built file and the global Vue', async () => {
