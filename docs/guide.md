@@ -8,7 +8,7 @@ How to put the first block on a page and what the main settings do. Every prop, 
 npm i vue-drag-resize@next
 ```
 
-You need Vue 3.3+. For Vue 2 there is the frozen version 1.5.4: `npm i vue-drag-resize@vue2`.
+You need Vue 3.3 or newer, below 4. For Vue 2 there is the frozen version 1.5.4: `npm i vue-drag-resize@vue2`.
 
 <!-- rc -->
 3.0 is a release candidate; plain `npm i vue-drag-resize` still installs 1.5.4 for Vue 2.
@@ -44,7 +44,9 @@ Without `v-model` the block works too: `x`, `y`, `w` and `h` then set where it i
 
 If you pass `:x` together with `@update:x` (that is what `v-model:x` does), your value wins after every step of a gesture. When you store another number, or do not store the new one, the block takes yours. This is how you can limit or refuse a move.
 
-While the user holds the block, the pointer decides where it is. If your code changes `x` or `y` on its own in the middle of a drag, the block goes there and stays until the next movement of the pointer. `w` and `h` are not part of a drag, so they follow your code at once. Escape during a drag returns only `x` and `y`.
+**A listener of `update:x` next to `:x` means the same, even if it only shows a hint.** If you save the position once, in `dragstop`, do not add it: your `x` stays old during the drag, so the block would stand still. Use `dragging` for the hint: [an example](api.md#v-model-and-one-way-props).
+
+While the user holds the block, the pointer decides where it is. If your code changes `x` or `y` on its own in the middle of a drag, the block goes there and stays until the next movement of the pointer. `w` and `h` are not part of a drag, so they follow your code at once. Escape during a drag returns only `x` and `y` (only one of them with `axis="x"` or `axis="y"`).
 
 ## The parent
 
@@ -60,7 +62,7 @@ The block has `position: absolute`. Its parent must have:
 ```
 
 - `parentLimitation` keeps the block inside the parent. It also applies to the values from your code: a block that is too large is reduced, then moved inside, and `v-model` gets the new numbers.
-- The size of the parent is measured and followed. If the parent gets smaller, the block moves inside; if there is room again, it returns. This works during a drag too.
+- The size of the parent is measured and followed. If the parent gets smaller, the block moves inside; if there is room again, it returns. This works during a drag too. A parent without a size (a hidden one, for example) does not limit the block.
 - To limit the block by another area, set `parentW` and `parentH`.
 - `minw`, `minh`, `maxw` and `maxh` are for the user only. Your code can set any size.
 
@@ -70,7 +72,7 @@ The block has `position: absolute`. Its parent must have:
 <VueDragResize :snapToGrid="true" :gridX="20" :gridY="20" />
 ```
 
-The edges of the block snap to the lines of the grid, which starts in the top left corner of the parent. Arrow keys move the block by one step. `0` turns the grid off along that axis. Values from your code do not snap.
+The grid starts in the top left corner of the parent. When the block is moved, the edge that is closer to a line lands on it; when it is resized, the edge that is pulled does. With `parentLimitation` a block at the edge of the parent can stand between the lines. Arrow keys move the block by one step. `:gridX="0"` or `:gridY="0"` turns the grid off along that axis. Values from your code do not snap.
 
 ## Proportions
 
@@ -86,7 +88,7 @@ The proportions are those that the block has when the user starts to resize it. 
 <VueDragResize w="auto" h="auto">Any text</VueDragResize>
 ```
 
-The block follows its content until the user resizes it. After that the side that was resized is a number. Escape during the resize brings `'auto'` back.
+The block follows its content until the user resizes it. After that the side that was resized is a number, and the other one still follows the content. Escape during the resize brings `'auto'` back.
 
 With `parentLimitation` such a block is never larger than the parent. Content that does not fit goes on outside it; to scroll it, add `overflow: auto` to `.vdr-content` in your CSS.
 
@@ -108,16 +110,18 @@ To decide it yourself, turn the usual behavior off:
 
 With `preventActiveBehavior` an inactive block can be neither dragged nor resized.
 
+A press on a button outside also makes the block inactive, before the button gets its `click`. How to make a toolbar for the selected block: [Action button outside the block](recipes/action-button-outside.md).
+
 ## What is inside the block
 
 - `input`, `textarea`, `select` and `contenteditable` take focus and text, and never start a drag.
-- Buttons and links can be pressed. The block can also be dragged by them; after a real drag the button is not pressed.
+- Buttons and links can be pressed. The block can also be dragged by them; after a real drag the button is not pressed. The browser's own drag of pictures and links is turned off where the block can be dragged.
 - A drag begins after 3 pixels (`dragThreshold`), so a click stays a click.
 - `dragHandle=".title"` allows dragging only by these elements, `dragCancel=".text"` forbids it for these.
 
 ## Touch
 
-While a block can be dragged, a finger on it moves the block and does not scroll the page. If the blocks cover most of the screen, use `dragHandle`: then only the handle stops scrolling. With `axis="x"` or `axis="y"` the page scrolls in the other direction.
+While a block can be dragged, a finger on it moves the block and does not scroll the page. If the blocks cover most of the screen, use `dragHandle`: then only that element and the handles for resizing stop scrolling. With `axis="x"` or `axis="y"` the page scrolls in the other direction.
 
 ## Next
 

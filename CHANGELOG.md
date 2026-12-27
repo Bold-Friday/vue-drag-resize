@@ -2,9 +2,9 @@
 
 ## 3.0.0 (not released yet)
 
-The same component, written again in TypeScript for Vue 3. The names of the props and events are the same as in 1.x and 2.x. See [MIGRATION.md](MIGRATION.md) for every difference that you may notice.
+The same component, written again in TypeScript for Vue 3. The names of the props and events are the same as in 1.x and 2.x. The argument of `clicked` is now a `PointerEvent`; `dragHandle` and `dragCancel` are `undefined` by default, not `null`. See [MIGRATION.md](MIGRATION.md) for every difference that you may notice.
 
-Works with Vue 3.3 and newer. No dependencies.
+Works with Vue 3.3 or newer, below 4. No dependencies except Vue.
 
 ### Fixed
 
@@ -22,13 +22,13 @@ Works with Vue 3.3 and newer. No dependencies.
 
 ### Added
 
-- `v-model:x`, `v-model:y`, `v-model:w`, `v-model:h`, `v-model:isActive`. The value of your application wins after every step of a gesture. (#36, #49, #98, #99, #164)
-- Keyboard control: arrows move the focused block, arrows on a focused handle resize it, Shift makes the step 10 times longer, Escape brings the block back, one operation at a time. Prop `keyboard`. (#105, #191)
-- Labels and announcements for screen readers. Props `ariaLabel` and `ariaValueText`.
-- Events `dragstart` and `resizestart`. The second argument of every gesture event is the browser event. (#11, #189)
+- `v-model:x`, `v-model:y`, `v-model:w`, `v-model:h`, `v-model:isActive`. For `x`, `y`, `w` and `h` the value of your application wins after every step of a gesture. (#36, #49, #98, #99, #164)
+- Keyboard control: arrows move the focused block, arrows on a focused handle resize it, Shift makes the step 10 times longer, one Escape returns everything that was changed from the keyboard since the block got focus. Prop `keyboard`. (#105, #191)
+- Labels for screen readers, and a hidden text with the new position and size after a change from the keyboard. Not checked with a real screen reader yet. Props `ariaLabel` and `ariaValueText`.
+- Events `dragstart` and `resizestart`. The second argument of every gesture event is the browser event, except in the end event after `cancel()`. (#11, #189)
 - Props `maxw`, `maxh` (#169) and `dragThreshold`.
 - Methods `moveTo(x, y)`, `resizeTo(w, h)` and `cancel()`.
-- One code path for mouse, touch and pen. The handles react to a press in an area of 24 pixels, 44 for fingers. On a small block the areas and large handles are reduced, so that they do not cover each other.
+- One code path for mouse, touch and pen. The handles react to a press in an area of 24 pixels, 44 for fingers. On a small block the areas and large handles are reduced, so that they cover each other less.
 - TypeScript types with a description and an example for every prop and event.
 - CSS variables `--vdr-handle-size`, `--vdr-handle-bg`, `--vdr-handle-border`, `--vdr-outline` and classes `vdr--active`, `vdr--dragging`, `vdr--resizing`, `vdr-content`, `vdr-handle`, `vdr-handle-tl` and so on. The old classes stay.
 - `vue-drag-resize/style.css` for server rendering and for pages with a strict Content Security Policy.

@@ -27,7 +27,7 @@ function start() {
 
 /** Runs once after a gesture of the user or a change from a button. */
 function stop() {
-  // A gesture that was cancelled with Escape has changed nothing.
+  // A drag that was cancelled has changed nothing.
   if (JSON.stringify(before) !== JSON.stringify(box.value)) history.value.push(before);
   localStorage.setItem(KEY, JSON.stringify(box.value));
 }
@@ -70,7 +70,8 @@ function undo() {
 
 - All four values can be changed at once, as `reset()` does. The block moves there without `dragging` or `resizing` events.
 - `dragstop` and `resizestop` come once after a gesture, when `v-model` already has the new numbers. This is the place to save.
-- A press of an arrow key is a gesture too, so every press gets into the history.
+- Every press of an arrow key that changes the block is a gesture too, so it gets into the history. So does Escape after the arrows: it returns everything done from the keyboard in one step, and Undo after it brings that back.
 - While the user holds the block, the pointer decides. If your code changes `x` or `y` during a drag, the block goes there only until the next movement of the pointer. To move it for good, wait for `dragstop`.
 - A new `w` or `h` during a drag is applied at once and stays, also after Escape: a cancel returns only what the gesture has changed. During a resize the pointer decides about all four.
+- To save only once, in `dragstop`, without `v-model`, do not add `@update:x`: see [v-model and one-way props](../api.md#v-model-and-one-way-props).
 - To limit the position, store your own number in the listener of `update:x`: with `v-model` the value of the application wins after every step.

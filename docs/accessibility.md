@@ -6,25 +6,27 @@ What the library does, what is checked, and what your application has to add.
 
 | Key | Where | Action |
 | --- | --- | --- |
-| Tab | | To the block. The focused block becomes active, and the next Tab goes to its handles |
+| Tab | | To the block. The focused block becomes active. The next Tab goes to the fields, buttons and links inside it, and then to its handles |
 | Arrows | block | Move by 1 pixel, or by one step of the grid |
-| Arrows | handle | Resize by that handle. The top and bottom handles react to Up and Down, the side ones to Left and Right, the corner ones to all four |
+| Arrows | handle | Resize by that handle. The top and bottom handles react to Up and Down, the side ones to Left and Right, the corner ones to all four. Other arrows, Enter and Space do nothing |
 | Shift + arrows | block, handle | 10 times further |
-| Escape | during a drag or a resize with the pointer | Cancel it, and nothing else |
-| Escape | block, handle | Undo what was done with the arrows since the block got focus or was last dragged |
+| Escape | during a drag or a resize with the pointer | Cancel it, and nothing else. Works wherever the focus is |
+| Escape | block, handle | Return everything that was changed from the keyboard since the block got focus, all steps at once |
 
 - Keys work only while the block itself or its handle has focus. Arrows in a field inside the block belong to the field.
 - `isDraggable`, `isResizable`, `axis`, `parentLimitation`, the grid and `aspectRatio` apply to the keyboard too.
-- The state for Escape is remembered before the first arrow. What your code changed before that is not undone.
-- Every key press sends the same events as a drag: `dragstart`, `dragging`, `dragstop`, or the three for resizing.
-- `:keyboard="false"` turns this off and takes the block out of the Tab order.
+- **Escape is not a step back.** Ten arrows on the block and a resize by a handle are one visit, and one Escape returns the position and the size from before them. It returns only the sides that the arrows have changed, each to its value before the first change. A visit ends when the focus leaves the block; a drag or a resize with the pointer starts the count again. For steps back make an Undo of your own: [an example](recipes/controlled-position.md).
+- A key press that changes the block sends the same events as a gesture of the pointer: `dragstart`, `dragging`, `dragstop`, or the three for resizing. At the edge of the parent, where nothing changes, there are no events. Escape sends one set of them; if a handle was used during the visit, it is the set for resizing.
+- `:keyboard="false"` turns all of this off, also Escape during a drag, and takes the block out of the Tab order.
 - With `preventActiveBehavior` focus does not make the block active, and arrows do nothing until your code sets `isActive`.
 
 ## Screen readers
 
 - The block has `role="group"`, the description "draggable resizable item" and the name from `ariaLabel`. Give every block a name.
 - The handles of an active block have `role="button"` and a label such as "Resize from bottom right". The handles of an inactive block are hidden from screen readers.
-- After a change from the keyboard the new position and size are announced, 300 ms after the last key: "x 120, y 40, width 200, height 100". Your own text:
+- **A handle has the role of a button, but it cannot be pressed: Enter and Space do nothing.** Only the arrows work on it. If your users need to enter a size, add a field or buttons, as [below](#what-your-application-has-to-add).
+- The keys of the block (arrows, Shift with arrows, Escape) are listed in its `aria-keyshortcuts`.
+- 300 ms after the last change from the keyboard the block puts the new position and size into a hidden element with `aria-live="polite"`: "x 120, y 40, width 200, height 100". Screen readers are expected to read such text, but this was not checked with a real one. Your own text:
 
 ```html
 <VueDragResize aria-label="Logo" :ariaValueText="({ width, height }) => `${width} by ${height} pixels`" />
@@ -38,9 +40,9 @@ A handle is drawn as 8 pixels (`stickSize`), but it reacts to a press in an area
 
 ## What is checked
 
-By tests in a simulated browser: every key in the table, the limits, the grid, the events, the roles, labels and announcements.
+By tests in a simulated browser: every key in the table, the limits, the grid, the events, the roles and labels, and the text for screen readers.
 
-By tests in desktop Chrome: Tab, arrows on the block and on a handle, Escape, the announcement, the press areas of a 50 × 50 block, dragging with an emulated finger.
+By tests in desktop Chrome: Tab, arrows on the block and on a handle, Escape, the text for screen readers, the press areas of a 50 × 50 block, dragging with an emulated finger.
 
 **Not checked yet:** real screen readers (VoiceOver, NVDA), a real phone, Safari and Firefox. Some screen readers use the arrow keys themselves until the user turns this mode off. If something does not work for you, [tell us](https://github.com/Bold-Friday/vue-drag-resize/issues).
 
@@ -54,20 +56,23 @@ Some people can press but cannot drag, and cannot use a keyboard either. For the
 import { ref } from 'vue';
 import VueDragResize from 'vue-drag-resize';
 
-const STEP = 20;
+/** The smallest size, the same as the default `minw` and `minh`. */
+const MIN = 50;
+const step = ref(20);
 const box = ref({ x: 40, y: 40, w: 200, h: 120 });
 </script>
 
 <template>
   <div role="group" aria-label="Position and size of the card">
-    <button type="button" @click="box.x -= STEP">Left</button>
-    <button type="button" @click="box.x += STEP">Right</button>
-    <button type="button" @click="box.y -= STEP">Up</button>
-    <button type="button" @click="box.y += STEP">Down</button>
-    <button type="button" @click="box.w += STEP">Wider</button>
-    <button type="button" :disabled="box.w <= 60" @click="box.w -= STEP">Narrower</button>
-    <button type="button" @click="box.h += STEP">Taller</button>
-    <button type="button" :disabled="box.h <= 60" @click="box.h -= STEP">Shorter</button>
+    <button type="button" @click="step = step === 20 ? 1 : 20">Step: {{ step }}</button>
+    <button type="button" @click="box.x -= step">Left</button>
+    <button type="button" @click="box.x += step">Right</button>
+    <button type="button" @click="box.y -= step">Up</button>
+    <button type="button" @click="box.y += step">Down</button>
+    <button type="button" @click="box.w += step">Wider</button>
+    <button type="button" :disabled="box.w <= MIN" @click="box.w = Math.max(MIN, box.w - step)">Narrower</button>
+    <button type="button" @click="box.h += step">Taller</button>
+    <button type="button" :disabled="box.h <= MIN" @click="box.h = Math.max(MIN, box.h - step)">Shorter</button>
   </div>
   <div style="position: relative; width: 600px; height: 400px; border: 1px solid #ccc">
     <VueDragResize
@@ -84,6 +89,6 @@ const box = ref({ x: 40, y: 40, w: 200, h: 120 });
 </template>
 ```
 
-Fields for exact numbers work the same way: bind them to the same values.
+The first button changes the step, so any number can be reached by single presses. Fields for exact numbers work the same way: bind them to the same values.
 
 `parentLimitation` also applies to these changes, so the buttons cannot push the block out. `minw` and `minh` do not: they are for gestures, so the buttons above check the smallest size themselves.

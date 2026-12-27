@@ -4,15 +4,15 @@
 
 > 本页为机器翻译，检查日期：2026-12-27。如与英文版不一致，以[英文版](README.md)为准。
 
-适用于 Vue 3 的拖拽与缩放组件。支持鼠标、触摸和键盘，使用 TypeScript 编写，无依赖。
+适用于 Vue 3 的拖拽与缩放组件。支持鼠标、触摸和键盘，使用 TypeScript 编写，除 Vue 外无依赖。
 
 ## 选择版本
 
 | 你的项目 | 版本 | 安装 |
 | --- | --- | --- |
-| Vue 3.3+ | 3.x | `npm i vue-drag-resize@next` |
+| Vue 3.3 及以上，低于 4 | 3.x | `npm i vue-drag-resize@next` |
 | Vue 2 | 1.5.4（不再更新） | `npm i vue-drag-resize@vue2` |
-| 已在使用 2.x | 3.x，属性名和事件名不变 | `npm i vue-drag-resize@next`，然后阅读 [MIGRATION.md](MIGRATION.md) |
+| 已在使用 2.x | 3.x，属性名和事件名不变 | 先将 Vue 升级到 3.3 或以上，再运行 `npm i vue-drag-resize@next`，然后阅读 [MIGRATION.md](MIGRATION.md) |
 
 <!-- rc -->
 3.0 目前是候选版本（release candidate）。不带标签的 `npm i vue-drag-resize` 仍然安装用于 Vue 2 的 1.5.4。

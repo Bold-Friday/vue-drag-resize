@@ -1,14 +1,34 @@
+# vue-drag-resize: all of the documentation in one file
+
+Every page starts with a line "Source:". Links lead to the same pages on GitHub; what they lead to is also in this file.
+
+- Line 21, README.md: vue-drag-resize. Example; What the component needs; Props; Events; Methods; Keyboard; Styles; Nuxt and other server rendering; Without a build step; Your own markup: `useDragResize()`; Questions; Recipes; Moving from 1.x or 2.x; Contributing; License
+- Line 352, docs/guide.md: Guide. Install; The first block; The parent; Limits; Grid; Proportions; Size of the content; Active block; What is inside the block; Touch; Next
+- Line 484, docs/api.md: API. Props; Events; Methods; Slot; CSS classes; CSS variables; `useDragResize()`; Types
+- Line 1154, docs/accessibility.md: Accessibility. Keyboard; Screen readers; Size of the press area; What is checked; What your application has to add
+- Line 1252, docs/recipes/action-button-outside.md: Action button outside the block
+- Line 1320, docs/recipes/controlled-position.md: Position from code, undo and saving
+- Line 1401, docs/recipes/dashboard-widgets-on-grid.md: Dashboard widgets on a grid
+- Line 1500, docs/recipes/image-crop-box.md: Image crop box
+- Line 1591, docs/recipes/nuxt.md: Nuxt
+- Line 1627, docs/recipes/signature-on-document.md: Signature on a document
+- Line 1702, docs/recipes/window-with-title-bar.md: Window with a title bar
+- Line 1789, docs/recipes/zoomable-canvas.md: Zoomable canvas
+- Line 1860, MIGRATION.md: Migration to 3.0. From 1.x (Vue 2); From 2.x (Vue 3); Coming from a fork or from `vue-drag-resize/src`; What behaves differently
+
+---
+
 Source: https://github.com/Bold-Friday/vue-drag-resize/blob/main/README.md
 
 # vue-drag-resize
 
-Drag and resize any block in Vue 3. Mouse, touch and keyboard, written in TypeScript, no dependencies.
+Drag and resize any block in Vue 3. Mouse, touch and keyboard, written in TypeScript, no dependencies except Vue.
 
 | Your project | Version | Install |
 | --- | --- | --- |
-| Vue 3.3+ | 3.x | `npm i vue-drag-resize@next` |
+| Vue 3.3 or newer, below 4 | 3.x | `npm i vue-drag-resize@next` |
 | Vue 2 | 1.5.4, frozen | `npm i vue-drag-resize@vue2` |
-| Already on 2.x | 3.x, the same prop and event names | `npm i vue-drag-resize@next`, then read [MIGRATION.md](https://github.com/Bold-Friday/vue-drag-resize/blob/main/MIGRATION.md) |
+| Already on 2.x | 3.x, the same prop and event names | Vue 3.3 or newer first, then `npm i vue-drag-resize@next`, then read [MIGRATION.md](https://github.com/Bold-Friday/vue-drag-resize/blob/main/MIGRATION.md) |
 
 ```bash
 npm i vue-drag-resize@next
@@ -69,7 +89,7 @@ All props are optional and can be changed at any time. Details and examples: [do
 | `isActive` | `boolean` | `false` | The block shows its handles and can be changed. `v-model:isActive` |
 | `preventActiveBehavior` | `boolean` | `false` | Clicks and focus do not change the active state, only `isActive` does |
 | `isDraggable` | `boolean` | `true` | The user can move the block |
-| `isResizable` | `boolean` | `true` | The user can resize the block |
+| `isResizable` | `boolean` | `true` | The user can resize the block. `false` hides the handles |
 | `axis` | `'x' \| 'y' \| 'both' \| 'none'` | `'both'` | Directions of dragging |
 | `parentLimitation` | `boolean` | `false` | Keeps the block inside the parent |
 | `parentW` | `number` | `0` | Width of the limits. `0`: measure the parent and follow it |
@@ -77,8 +97,8 @@ All props are optional and can be changed at any time. Details and examples: [do
 | `parentScaleX` | `number` | `1` | Horizontal `transform: scale()` of the parent |
 | `parentScaleY` | `number` | `1` | Vertical `transform: scale()` of the parent |
 | `snapToGrid` | `boolean` | `false` | Moves and resizes in steps |
-| `gridX` | `number` | `50` | Horizontal step. `0` turns the grid off along this axis |
-| `gridY` | `number` | `50` | Vertical step. `0` turns the grid off along this axis |
+| `gridX` | `number` | `50` | Horizontal step. `:gridX="0"` turns the grid off along this axis |
+| `gridY` | `number` | `50` | Vertical step. `:gridY="0"` turns the grid off along this axis |
 | `aspectRatio` | `boolean` | `false` | Keeps the proportions while the user resizes |
 | `sticks` | `Handle[]` | all eight | Which handles to show: `'tl'`, `'tm'`, `'tr'`, `'mr'`, `'br'`, `'bm'`, `'bl'`, `'ml'` |
 | `stickSize` | `number` | `8` | Visible size of the handles, pixels. Large ones are reduced on a small block |
@@ -87,7 +107,7 @@ All props are optional and can be changed at any time. Details and examples: [do
 | `dragThreshold` | `number` | `3` | How far the pointer moves before a press becomes a drag, pixels |
 | `keyboard` | `boolean` | `true` | Control from the keyboard |
 | `ariaLabel` | `string` | `undefined` | Name of the block for screen readers |
-| `ariaValueText` | `(rect) => string` | position and size | Text announced after a change from the keyboard |
+| `ariaValueText` | `(rect) => string` | position and size | Text for screen readers after a change from the keyboard |
 | `z` | `number \| 'auto'` | `'auto'` | `z-index` |
 | `contentClass` | `string` | `''` | Extra class for the root element |
 
@@ -95,21 +115,21 @@ The default slot is the content of the block.
 
 ## Events
 
-`rect` is `{ left, top, width, height }` in whole pixels. `event` is the browser event behind the change.
+`rect` is `{ left, top, width, height }` in whole pixels. `event` is the browser event behind the change. After the method `cancel()` the end event has none.
 
 | Event | Arguments | When |
 | --- | --- | --- |
-| `clicked` | `event` | The main button or a finger is pressed on the block |
-| `activated` | | The block became active |
-| `deactivated` | | The block is no longer active |
-| `dragstart` | `rect, event` | A drag begins; `rect` is the position before it |
+| `clicked` | `event` | The main button or a finger is pressed on the block, not on a handle. For an inactive block it comes after `activated` |
+| `activated` | | The block became active. On a press it comes before `clicked` |
+| `deactivated` | | The block is no longer active. After a press outside it comes before the `click` of a button there |
+| `dragstart` | `rect, event` | The first movement of a drag; `rect` is the position before it |
 | `dragging` | `rect, event` | The block is being moved |
-| `dragstop` | `rect, event` | The move is over or cancelled |
+| `dragstop` | `rect, event` | The move is over, cancelled, or the browser has taken the pointer away. After `pointercancel` the block stays where it is |
 | `resizestart` | `rect, event` | A resize begins; `rect` is the size before it |
 | `resizing` | `rect, event` | The block is being resized |
-| `resizestop` | `rect, event` | The resize is over or cancelled |
-| `update:x` | `number` | For `v-model:x` |
-| `update:y` | `number` | For `v-model:y` |
+| `resizestop` | `rect, event` | The same for a resize |
+| `update:x` | `number` | For `v-model:x`. A listener next to `:x` makes the block controlled: [what this means](https://github.com/Bold-Friday/vue-drag-resize/blob/main/docs/api.md#v-model-and-one-way-props) |
+| `update:y` | `number` | For `v-model:y`. The same |
 | `update:w` | `number \| 'auto'` | For `v-model:w`. `'auto'` only when a block that had this size returns to it |
 | `update:h` | `number \| 'auto'` | For `v-model:h`. The same |
 | `update:isActive` | `boolean` | For `v-model:isActive` |
@@ -118,19 +138,19 @@ A change of props from your code sends no gesture events. While the user holds t
 
 ## Methods
 
-Through a template ref: `moveTo(x, y)`, `resizeTo(w, h)` and `cancel()`, which stops the current gesture and puts the block back. In most cases `v-model` is enough. [More](https://github.com/Bold-Friday/vue-drag-resize/blob/main/docs/api.md#methods)
+Through a template ref: `moveTo(x, y)`, `resizeTo(w, h)` and `cancel()`, which stops the current gesture and returns what it has changed. `moveTo()` and `resizeTo()` do nothing while the user holds the block. In most cases `v-model` is enough. [More](https://github.com/Bold-Friday/vue-drag-resize/blob/main/docs/api.md#methods)
 
 ## Keyboard
 
 | Key | Action |
 | --- | --- |
-| Tab | To the block, then to the handles of the active block |
+| Tab | To the block, then to the fields, buttons and links inside it, then to its handles |
 | Arrows on the block | Move by 1 pixel or by one grid step |
-| Arrows on a handle | Resize by that handle |
+| Arrows on a handle | Resize by that handle. Enter and Space do nothing on it |
 | Shift + arrows | The same, 10 times further |
-| Escape | During a drag: cancel it. Otherwise: undo what was done from the keyboard since the block got focus or was last dragged |
+| Escape | During a drag or a resize with the pointer: cancel it. Otherwise: return everything that was changed from the keyboard since the block got focus, all steps at once |
 
-What is announced to screen readers and what is not covered: [docs/accessibility.md](https://github.com/Bold-Friday/vue-drag-resize/blob/main/docs/accessibility.md).
+What screen readers get and what is not checked: [docs/accessibility.md](https://github.com/Bold-Friday/vue-drag-resize/blob/main/docs/accessibility.md).
 
 ## Styles
 
@@ -143,7 +163,7 @@ What is announced to screen readers and what is not covered: [docs/accessibility
 }
 ```
 
-The component adds its styles to the start of `<head>`, so your rules win. The classes are listed in [docs/api.md](https://github.com/Bold-Friday/vue-drag-resize/blob/main/docs/api.md#css-classes).
+The component adds its styles to the start of `<head>`, so your rule with the same specificity wins. The classes are listed in [docs/api.md](https://github.com/Bold-Friday/vue-drag-resize/blob/main/docs/api.md#css-classes).
 
 ## Nuxt and other server rendering
 
@@ -308,13 +328,14 @@ The grid is for the user. Values from your code are used as they are.
 - [Signature on a document](https://github.com/Bold-Friday/vue-drag-resize/blob/main/docs/recipes/signature-on-document.md)
 - [Zoomable canvas](https://github.com/Bold-Friday/vue-drag-resize/blob/main/docs/recipes/zoomable-canvas.md)
 - [Position from code, undo and saving](https://github.com/Bold-Friday/vue-drag-resize/blob/main/docs/recipes/controlled-position.md)
+- [Action button outside the block](https://github.com/Bold-Friday/vue-drag-resize/blob/main/docs/recipes/action-button-outside.md)
 - [Nuxt](https://github.com/Bold-Friday/vue-drag-resize/blob/main/docs/recipes/nuxt.md)
 
 The code of every example is in [examples/](https://github.com/Bold-Friday/vue-drag-resize/blob/main/examples) and is run by the tests.
 
 ## Moving from 1.x or 2.x
 
-The props and events keep their names, types and default values. [MIGRATION.md](https://github.com/Bold-Friday/vue-drag-resize/blob/main/MIGRATION.md) lists what behaves differently, [CHANGELOG.md](https://github.com/Bold-Friday/vue-drag-resize/blob/main/CHANGELOG.md) lists what was fixed and added.
+The props and events keep their names. Two things differ in types and default values: the argument of `clicked` is a `PointerEvent`, and `dragHandle` and `dragCancel` are `undefined` by default, not `null`. [MIGRATION.md](https://github.com/Bold-Friday/vue-drag-resize/blob/main/MIGRATION.md) lists what behaves differently, [CHANGELOG.md](https://github.com/Bold-Friday/vue-drag-resize/blob/main/CHANGELOG.md) lists what was fixed and added.
 
 ## Contributing
 
@@ -340,7 +361,7 @@ How to put the first block on a page and what the main settings do. Every prop, 
 npm i vue-drag-resize@next
 ```
 
-You need Vue 3.3+. For Vue 2 there is the frozen version 1.5.4: `npm i vue-drag-resize@vue2`.
+You need Vue 3.3 or newer, below 4. For Vue 2 there is the frozen version 1.5.4: `npm i vue-drag-resize@vue2`.
 
 3.0 is a release candidate; plain `npm i vue-drag-resize` still installs 1.5.4 for Vue 2.
 
@@ -373,7 +394,9 @@ Without `v-model` the block works too: `x`, `y`, `w` and `h` then set where it i
 
 If you pass `:x` together with `@update:x` (that is what `v-model:x` does), your value wins after every step of a gesture. When you store another number, or do not store the new one, the block takes yours. This is how you can limit or refuse a move.
 
-While the user holds the block, the pointer decides where it is. If your code changes `x` or `y` on its own in the middle of a drag, the block goes there and stays until the next movement of the pointer. `w` and `h` are not part of a drag, so they follow your code at once. Escape during a drag returns only `x` and `y`.
+**A listener of `update:x` next to `:x` means the same, even if it only shows a hint.** If you save the position once, in `dragstop`, do not add it: your `x` stays old during the drag, so the block would stand still. Use `dragging` for the hint: [an example](https://github.com/Bold-Friday/vue-drag-resize/blob/main/docs/api.md#v-model-and-one-way-props).
+
+While the user holds the block, the pointer decides where it is. If your code changes `x` or `y` on its own in the middle of a drag, the block goes there and stays until the next movement of the pointer. `w` and `h` are not part of a drag, so they follow your code at once. Escape during a drag returns only `x` and `y` (only one of them with `axis="x"` or `axis="y"`).
 
 ## The parent
 
@@ -389,7 +412,7 @@ The block has `position: absolute`. Its parent must have:
 ```
 
 - `parentLimitation` keeps the block inside the parent. It also applies to the values from your code: a block that is too large is reduced, then moved inside, and `v-model` gets the new numbers.
-- The size of the parent is measured and followed. If the parent gets smaller, the block moves inside; if there is room again, it returns. This works during a drag too.
+- The size of the parent is measured and followed. If the parent gets smaller, the block moves inside; if there is room again, it returns. This works during a drag too. A parent without a size (a hidden one, for example) does not limit the block.
 - To limit the block by another area, set `parentW` and `parentH`.
 - `minw`, `minh`, `maxw` and `maxh` are for the user only. Your code can set any size.
 
@@ -399,7 +422,7 @@ The block has `position: absolute`. Its parent must have:
 <VueDragResize :snapToGrid="true" :gridX="20" :gridY="20" />
 ```
 
-The edges of the block snap to the lines of the grid, which starts in the top left corner of the parent. Arrow keys move the block by one step. `0` turns the grid off along that axis. Values from your code do not snap.
+The grid starts in the top left corner of the parent. When the block is moved, the edge that is closer to a line lands on it; when it is resized, the edge that is pulled does. With `parentLimitation` a block at the edge of the parent can stand between the lines. Arrow keys move the block by one step. `:gridX="0"` or `:gridY="0"` turns the grid off along that axis. Values from your code do not snap.
 
 ## Proportions
 
@@ -415,7 +438,7 @@ The proportions are those that the block has when the user starts to resize it. 
 <VueDragResize w="auto" h="auto">Any text</VueDragResize>
 ```
 
-The block follows its content until the user resizes it. After that the side that was resized is a number. Escape during the resize brings `'auto'` back.
+The block follows its content until the user resizes it. After that the side that was resized is a number, and the other one still follows the content. Escape during the resize brings `'auto'` back.
 
 With `parentLimitation` such a block is never larger than the parent. Content that does not fit goes on outside it; to scroll it, add `overflow: auto` to `.vdr-content` in your CSS.
 
@@ -437,16 +460,18 @@ To decide it yourself, turn the usual behavior off:
 
 With `preventActiveBehavior` an inactive block can be neither dragged nor resized.
 
+A press on a button outside also makes the block inactive, before the button gets its `click`. How to make a toolbar for the selected block: [Action button outside the block](https://github.com/Bold-Friday/vue-drag-resize/blob/main/docs/recipes/action-button-outside.md).
+
 ## What is inside the block
 
 - `input`, `textarea`, `select` and `contenteditable` take focus and text, and never start a drag.
-- Buttons and links can be pressed. The block can also be dragged by them; after a real drag the button is not pressed.
+- Buttons and links can be pressed. The block can also be dragged by them; after a real drag the button is not pressed. The browser's own drag of pictures and links is turned off where the block can be dragged.
 - A drag begins after 3 pixels (`dragThreshold`), so a click stays a click.
 - `dragHandle=".title"` allows dragging only by these elements, `dragCancel=".text"` forbids it for these.
 
 ## Touch
 
-While a block can be dragged, a finger on it moves the block and does not scroll the page. If the blocks cover most of the screen, use `dragHandle`: then only the handle stops scrolling. With `axis="x"` or `axis="y"` the page scrolls in the other direction.
+While a block can be dragged, a finger on it moves the block and does not scroll the page. If the blocks cover most of the screen, use `dragHandle`: then only that element and the handles for resizing stop scrolling. With `axis="x"` or `axis="y"` the page scrolls in the other direction.
 
 ## Next
 
@@ -476,7 +501,7 @@ All props are optional and react to changes at any time, also [during a gesture]
 
 #### `x`
 
-`number`, default `0`. Distance from the left edge of the parent in pixels. Supports `v-model:x`.
+`number`, default `0`. Distance from the left edge of the parent in pixels. Supports `v-model:x`: [how it differs from `:x`](#v-model-and-one-way-props).
 
 ```html
 <VueDragResize v-model:x="left" />
@@ -484,7 +509,7 @@ All props are optional and react to changes at any time, also [during a gesture]
 
 #### `y`
 
-`number`, default `0`. Distance from the top edge of the parent in pixels. Supports `v-model:y`.
+`number`, default `0`. Distance from the top edge of the parent in pixels. Supports `v-model:y`: [how it differs from `:y`](#v-model-and-one-way-props).
 
 ```html
 <VueDragResize v-model:y="top" />
@@ -492,7 +517,7 @@ All props are optional and react to changes at any time, also [during a gesture]
 
 #### `w`
 
-`number | 'auto'`, default `200`. Width in pixels. `'auto'` takes the width of the content and follows it until the user resizes the block. With `parentLimitation` it is never larger than the parent. Supports `v-model:w`.
+`number | 'auto'`, default `200`. Width in pixels. `'auto'` takes the width of the content and follows it until the user changes the width. The height is separate. With `parentLimitation` it is never larger than the parent. Supports `v-model:w`.
 
 ```html
 <VueDragResize v-model:w="width" />
@@ -501,7 +526,7 @@ All props are optional and react to changes at any time, also [during a gesture]
 
 #### `h`
 
-`number | 'auto'`, default `200`. Height in pixels. `'auto'` takes the height of the content and follows it until the user resizes the block. With `parentLimitation` it is never larger than the parent. Supports `v-model:h`.
+`number | 'auto'`, default `200`. Height in pixels. `'auto'` takes the height of the content and follows it until the user changes the height. The width is separate. With `parentLimitation` it is never larger than the parent. Supports `v-model:h`.
 
 ```html
 <VueDragResize :w="300" h="auto">Any text</VueDragResize>
@@ -567,7 +592,7 @@ Content that does not fit into the parent goes on outside the block. To scroll i
 
 #### `isResizable`
 
-`boolean`, default `true`. Whether the user can resize the block. With `false` the handles are not shown.
+`boolean`, default `true`. Whether the user can resize the block. With `false` the handles stay in the HTML with the class `not-resizable`, and the styles of the component hide them (`display: none`). The same is true for an inactive block.
 
 ```html
 <VueDragResize :isResizable="false" />
@@ -599,7 +624,7 @@ Content that does not fit into the parent goes on outside the block. To scroll i
 
 #### `stickSize`
 
-`number`, default `8`. Visible size of the handles in pixels. The area that reacts to a press is larger: see [accessibility.md](https://github.com/Bold-Friday/vue-drag-resize/blob/main/docs/accessibility.md#size-of-the-press-area). On a small block large handles are reduced to the distance between their centers, but not below 8 pixels, so that they do not cover each other. While the prop has its default value, the CSS variable `--vdr-handle-size` works too.
+`number`, default `8`. Visible size of the handles in pixels. The area that reacts to a press is larger: see [accessibility.md](https://github.com/Bold-Friday/vue-drag-resize/blob/main/docs/accessibility.md#size-of-the-press-area). On a small block large handles are reduced to the distance between their centers, but not below 8 pixels, so that they cover each other less. On a block smaller than 16 pixels they still overlap. While the prop has its default value, the CSS variable `--vdr-handle-size` works too.
 
 ```html
 <VueDragResize :stickSize="12" />
@@ -607,7 +632,7 @@ Content that does not fit into the parent goes on outside the block. To scroll i
 
 #### `dragHandle`
 
-`string`, default `undefined`. CSS selector. A drag starts only from matching elements inside the block and from what is in them.
+`string`, default `undefined`. CSS selector. A drag starts only from matching elements inside the block and from what is in them. The handles for resizing are not affected.
 
 ```html
 <VueDragResize dragHandle=".title"><p class="title">Drag here</p></VueDragResize>
@@ -623,7 +648,7 @@ Content that does not fit into the parent goes on outside the block. To scroll i
 
 #### `dragThreshold`
 
-`number`, default `3`. How far the pointer must move, in screen pixels, before a press becomes a drag. Resizing starts with the first movement.
+`number`, default `3`. How far the pointer must move, in screen pixels, before a press becomes a drag. With `0` a drag starts with the first movement; a press without a movement is never a drag. Resizing starts with the first movement.
 
 ```html
 <VueDragResize :dragThreshold="8" />
@@ -633,7 +658,7 @@ Content that does not fit into the parent goes on outside the block. To scroll i
 
 #### `parentLimitation`
 
-`boolean`, default `false`. Keeps the block inside the parent, both for the user and for the values from your code.
+`boolean`, default `false`. Keeps the block inside the parent, both for the user and for the values from your code. While the parent has no width or no height (it is hidden, for example), there is no limit along that side.
 
 ```html
 <VueDragResize :parentLimitation="true" />
@@ -657,7 +682,7 @@ Content that does not fit into the parent goes on outside the block. To scroll i
 
 #### `snapToGrid`
 
-`boolean`, default `false`. The user moves and resizes the block in steps of `gridX` and `gridY`. Values from your code do not snap.
+`boolean`, default `false`. The user moves and resizes the block in steps of `gridX` and `gridY`. When the block is moved, the edge that is closer to a line of the grid lands on it. `parentLimitation` is applied after that, so at the edge of the parent the block can stand between the lines. Values from your code do not snap.
 
 ```html
 <VueDragResize :snapToGrid="true" :gridX="20" :gridY="20" />
@@ -707,7 +732,7 @@ Content that does not fit into the parent goes on outside the block. To scroll i
 
 #### `preventActiveBehavior`
 
-`boolean`, default `false`. The user does not change the active state, only `isActive` does. An inactive block can then be neither dragged nor resized.
+`boolean`, default `false`. The user does not change the active state, only `isActive` does. An inactive block can then be neither dragged nor resized. If you set `isActive` in `clicked`, that press only selects the block; the next one can drag it. Focus from the keyboard does not make the block active either: set `isActive` in `@focusin`.
 
 ```html
 <VueDragResize :isActive="selectedId === item.id" :preventActiveBehavior="true" />
@@ -733,7 +758,7 @@ Content that does not fit into the parent goes on outside the block. To scroll i
 
 #### `ariaValueText`
 
-`(rect: DragResizeRect) => string`. By default the text is "x 120, y 40, width 200, height 100". What a screen reader says after a change from the keyboard.
+`(rect: DragResizeRect) => string`. By default the text is "x 120, y 40, width 200, height 100". The text for screen readers after a change from the keyboard.
 
 ```html
 <VueDragResize :ariaValueText="(rect) => `${rect.width} by ${rect.height} pixels`" />
@@ -749,29 +774,64 @@ Content that does not fit into the parent goes on outside the block. To scroll i
 <VueDragResize contentClass="card" />
 ```
 
+### `v-model` and one-way props
+
+`x`, `y`, `w` and `h` can be bound in two ways:
+
+- **One-way, `:x="x"`.** The prop says where the block is, and the user moves it from there. Your `x` does not change. Save the result once, in `dragstop`.
+- **`v-model:x="x"`**, the same as `:x` together with `@update:x`. Your value then wins after every step: if you have stored another number than the one from `update:x`, or have not stored it at all, the block takes yours. This is how you can limit or refuse a move.
+
+**A listener of `update:x` next to `:x` always means the second way, even if it only shows a hint.** If it does not store the number, the block stands still. Show the hint in `dragging` instead:
+
+```html
+<VueDragResize :x="item.x" @update:x="hint = $event" @dragstop="save" />
+
+<VueDragResize :x="item.x" @dragging="hint = $event.left" @dragstop="save" />
+```
+
+This rule is for `x`, `y`, `w` and `h`. `isActive` is different: if you do not store `update:isActive`, the block stays as the user has left it. To decide about it yourself, use [`preventActiveBehavior`](#preventactivebehavior).
+
+### When a new value is applied
+
+The block looks at a prop when the prop changes. For every side it remembers the last number that it and your page have exchanged: the one it got from the prop or the one it sent in `update:x`. If the prop has changed to another number, it is applied at once. If it has changed to that same number, nothing happens.
+
+- **A rounded number that comes back is not a command.** In a scaled parent the block can stand at 10.4. It sends 10, `v-model` returns 10, and the block stays at 10.4.
+- **10, then 20, then 10** are two commands. The block goes to 20 and back to 10.
+- **Writing the number that the prop already has is not a command.** With `:x="10"` and without `v-model` the user has moved the block to 50. Your `x` is still 10. When you write 10 once more, the prop does not change, so Vue tells the block nothing. Use `v-model:x`, or call [`moveTo(10, y)`](#methods) while the user does not hold the block.
+
+After that the limits are applied. If `parentLimitation` changes your number, `update:x` tells you the corrected one.
+
 ### Changes from code during a gesture
 
 Nothing is put off until the end of the gesture:
 
 - While the user holds the block, the pointer decides about the sides that the gesture changes: `x` and `y` in a drag, all four in a resize. A value from your code for such a side is shown at once and stays until the next movement of the pointer.
-- The other sides, `w` and `h` in a drag, follow your code at once and keep your value.
-- With `v-model` the value of your application wins after every step. If it has stored another number than the one from `update:x`, or has not stored it at all, the block takes the number of the application.
-- A cancel returns only the sides that the gesture owns: `x` and `y` after a drag, all four after a resize. A new `w` that your code has set during a drag stays.
+- The other sides follow your code at once and keep your value: `w` and `h` in a drag, and with `axis="x"` also `y`.
+- With `v-model` your value wins after every step, as described above.
+- A release of the pointer changes nothing: the result is what is on the screen.
+- A cancel returns only the sides that the gesture changes: `x` and `y` after a drag (only one of them with `axis="x"` or `axis="y"`), all four after a resize. A new `w` that your code has set during a drag stays.
+- A side that is `'auto'` follows its content during a gesture too, until the user changes that side.
 - New limits (`parentLimitation`, `parentW`, `parentH`, the size of the parent) apply at once.
 - The `axis` of a drag is chosen at its first movement, the one that passes `dragThreshold`. A later change of `axis` is for the next drag.
 - `isResizable`, `sticks` and `isActive` are checked at the first movement of a handle. If the handle is not allowed any more, the resize does not start.
 
 ## Events
 
-`rect` is a [`DragResizeRect`](#types): `{ left, top, width, height }` in whole pixels of the parent. `event` is the browser event behind the change: a `PointerEvent` or a `KeyboardEvent`. It is missing when the gesture was stopped by the method `cancel()`.
+`rect` is a [`DragResizeRect`](#types): `{ left, top, width, height }` in whole pixels of the parent. `event` is the browser event behind the change: a `PointerEvent` or a `KeyboardEvent`. It is missing in the end event when the gesture was stopped by the method `cancel()`.
+
+When the user presses an inactive block, the order is `activated`, `update:isActive`, `clicked`, and then, if the pointer moves, `dragstart`, `dragging` (many times), `dragstop`.
 
 A change of props from your code sends no events except `update:x`, `update:y`, `update:w` and `update:h`, and these only when `parentLimitation` has corrected your values. If the limits change during a gesture, the block is corrected at once and only the `update:` events are sent, without one more `dragging` or `resizing`. A new `isActive` sends `activated` or `deactivated`.
 
-`dragstop` and `resizestop` come at once after a release of the pointer. After an arrow key, Escape and `cancel()` they come a little later, when your application has answered to `update:x` and the others, so that `rect` has the numbers that it has accepted. For one block the end of a gesture always comes before the start of the next one. Between two blocks there is no such order: if an arrow key moves block A and the pointer is released on block B in the same tick, the end of B can come first. In a list, bind the listener with the key of the item: `@dragstop="(rect) => save(item.id, rect)"`.
+`dragstop` and `resizestop` come at once after a release of the pointer. If the browser takes the pointer away (`pointercancel`), the gesture ends where the block is: nothing is returned.
+
+After an arrow key, Escape and `cancel()` they come a little later, when your application has answered to `update:x` and the others, so that `rect` has the numbers that it has accepted. For one block the end of a gesture always comes before the start of the next one. Between two blocks there is no such order: if an arrow key moves block A and the pointer is released on block B in the same tick, the end of B can come first. In a list, bind the listener with the key of the item: `@dragstop="(rect) => save(item.id, rect)"`.
 
 #### `clicked`
 
-`(event: PointerEvent)`. The main mouse button or a finger is pressed on the block, before any drag. A press on a handle does not send it.
+`(event: PointerEvent)`. The main mouse button or a finger is pressed on the block, before any drag. It comes after `activated` and `update:isActive`. A press on a handle does not send it.
+
+To hide the press from the elements around the block, use the browser's event: `@pointerdown.stop`. It works for the handles too. `@clicked.stop` does not: there is no `clicked` for a handle. Listeners in the capture phase see the press in any case.
 
 ```html
 <VueDragResize @clicked="(event) => console.log(event.pointerType)" />
@@ -787,10 +847,10 @@ No arguments. The block became active. Also sent when a block with `isActive` ap
 
 #### `deactivated`
 
-No arguments. The block is no longer active.
+No arguments. The block is no longer active. After a press outside this event comes before the `click` of the pressed button. So do not clear the selection here if a button outside has to work with the selected block: see [the recipe](https://github.com/Bold-Friday/vue-drag-resize/blob/main/docs/recipes/action-button-outside.md).
 
 ```html
-<VueDragResize @deactivated="selectedId = null" />
+<VueDragResize @deactivated="closeMenu(item.id)" />
 ```
 
 #### `dragstart`
@@ -813,7 +873,7 @@ No arguments. The block is no longer active.
 
 `(rect, event)`. The move is over or was cancelled. `rect` is where the block is now: after a cancel `left` and `top` are from before the move.
 
-If the block is removed before your application has answered to an arrow key, Escape or `cancel()`, `dragstop` is sent during the removal and may have a number that you have refused: take the position from your own data. A block that is removed while the pointer still drags it sends no `dragstop`. The same is true for `resizestop`.
+If the block is removed before your application has answered to an arrow key, Escape or `cancel()`, `dragstop` is sent during the removal and may have a number that you have refused. The same can happen if your code starts a gesture of the pointer before that answer, as a test can do. So save the number that your application has accepted, from your own data, not the one from the event. A block that is removed while the pointer still drags it sends no `dragstop`. The same is true for `resizestop`.
 
 ```html
 <VueDragResize @dragstop="(rect) => save(rect)" />
@@ -839,13 +899,15 @@ If the block is removed before your application has answered to an arrow key, Es
 
 `(rect, event)`. The resize is over or was cancelled.
 
+If a side is `'auto'` and the text has wrapped in the same frame as the release, `rect` still has the old size of that side. When you need the exact one, read it from the page after the update: `await nextTick()`, and then `offsetHeight` of the block.
+
 ```html
 <VueDragResize @resizestop="(rect) => save(rect)" />
 ```
 
 #### `update:x`, `update:y`
 
-`(value: number)`. New values for `v-model`, in whole pixels. Only for the sides that have changed.
+`(value: number)`. New values for `v-model`, in whole pixels. Only for the sides that have changed. A listener next to `:x` makes the block controlled: see [`v-model` and one-way props](#v-model-and-one-way-props).
 
 ```html
 <VueDragResize v-model:x="x" v-model:y="y" />
@@ -859,14 +921,18 @@ If the block is removed before your application has answered to an arrow key, Es
 <VueDragResize v-model:w="w" v-model:h="h" />
 ```
 
+With numbers only, `v-model:w` works with `ref(200)` as it is. With `'auto'` write the type:
+
 ```ts
 const w = ref<number | 'auto'>('auto');
 ```
 
-With numbers only, `v-model:w` works with `ref(200)` as it is. In TypeScript a listener of your own has to accept both types:
+In TypeScript a listener of your own has to accept both types. If the block never had `'auto'`, turn the value into a number. Do not do this with `'auto'`: `Number('auto')` is `NaN`.
 
 ```html
 <VueDragResize :w="w" @update:w="(value) => (w = Number(value))" />
+
+<VueDragResize :w="w" @update:w="(value) => (w = value)" />
 ```
 
 #### `update:isActive`
@@ -883,20 +949,24 @@ Available through a template ref. In most cases `v-model` is enough.
 
 ```html
 <VueDragResize ref="block" />
+<button type="button" @click="block?.moveTo(100, 40)">Move</button>
 ```
 
 ```ts
 const block = ref<InstanceType<typeof VueDragResize> | null>(null);
-block.value?.moveTo(100, 40);
 ```
+
+The ref is empty until the block is on the page. So call the methods in a listener or in `onMounted`, not right in `<script setup>`.
+
+`moveTo()` and `resizeTo()` do nothing during a gesture, not even `resizeTo()` during a drag. A prop is a fact about your data, so the block must take it at any moment. A method is a single command, and the user who holds the block is more important. To change the size during a drag, change `w` and `h`.
 
 #### `moveTo(x, y)`
 
-Moves the block. Respects `parentLimitation`. Sends `update:x` and `update:y`, no gesture events. Does nothing during a gesture.
+Moves the block. Respects `parentLimitation`. Sends `update:x` and `update:y` if they have changed, no gesture events.
 
 #### `resizeTo(w, h)`
 
-Resizes the block. Respects `parentLimitation`, but not `minw`, `minh`, `maxw`, `maxh`. Sends `update:w` and `update:h`, no gesture events. Does nothing during a gesture.
+Resizes the block. Respects `parentLimitation`, but not `minw`, `minh`, `maxw`, `maxh`. Sends `update:w` and `update:h` if they have changed, no gesture events. If the larger block does not fit where it is, it is moved inside the parent, and `update:x` or `update:y` is sent too.
 
 #### `cancel()`
 
@@ -910,6 +980,8 @@ The default slot is the content of the block. The slot has no props.
 <VueDragResize><img src="/photo.jpg" alt="" width="100%" /></VueDragResize>
 ```
 
+Browsers have a drag of their own for pictures and links. The block turns it off wherever the block itself can be dragged, so `draggable="false"` is not needed. In the places where a drag of the block does not start (`dragCancel`, outside `dragHandle`, a block with `:isDraggable="false"`), pictures and links behave as usual.
+
 ## CSS classes
 
 | Class | Element |
@@ -922,7 +994,8 @@ The default slot is the content of the block. The slot has no props.
 | `content-container`, `vdr-content` | The element with the size of the block; the slot is inside it |
 | `vdr-stick`, `vdr-handle` | A handle |
 | `vdr-stick-tl`, `vdr-handle-tl` | The top left handle; the same for `tm`, `tr`, `mr`, `br`, `bm`, `bl`, `ml` |
-| `not-resizable` | A handle of a block with `:isResizable="false"` |
+| `not-resizable` | A handle of a block with `:isResizable="false"`. It is in the HTML, but hidden |
+| `vdr-live` | The hidden text for screen readers in an active block |
 
 The names in pairs are the old one and the new one. Both stay.
 
@@ -936,13 +1009,15 @@ In a `<style scoped>` the root of the block and your content are styled as usual
 
 ## CSS variables
 
+These variables are public:
+
 | Variable | Default | What it sets |
 | --- | --- | --- |
 | `--vdr-handle-size` | `8px` | Visible size of the handles. Reduced on a small block, like `stickSize` |
 | `--vdr-handle-bg` | `#fff` | Background of the handles |
 | `--vdr-handle-border` | `1px solid #6c6c6c` | Border of the handles |
 | `--vdr-outline` | `1px dashed #d6d6d6` | Outline of the active block |
-| `--vdr-css` | | Set it to `1` on `:root`, and the component does not add its styles. Everything is then up to you, including `position: absolute` |
+| `--vdr-css` | | Set it to `1` on `:root`, and the component does not add its styles. Everything is then up to you, including `position: absolute` and hiding the handles of an inactive block. Any value counts, even `0` |
 
 ```css
 .editor {
@@ -950,7 +1025,7 @@ In a `<style scoped>` the root of the block and your content are styled as usual
 }
 ```
 
-The styles are added to the start of `<head>` when the first block appears. If `vue-drag-resize/style.css` is imported, nothing is added. Import it for server rendering and for pages whose Content Security Policy forbids inline `<style>`. Such a policy was not tested on a real site.
+The styles are added to the start of `<head>` when the first block appears, so your rule with the same specificity wins. If `vue-drag-resize/style.css` is imported, nothing is added. Import it for server rendering and for pages whose Content Security Policy forbids inline `<style>`. Such a policy was not tested on a real site.
 
 ## `useDragResize()`
 
@@ -987,7 +1062,8 @@ A complete block with its own markup. Like the component, it needs a parent with
  * What the engine needs from the markup:
  * - the outer element is absolutely positioned and gets `ref="root"` and `rootAttrs`;
  * - the element with the size gets `ref="content"` and `contentAttrs`;
- * - every handle gets `handleAttrs(handle)` and is shown only while the block is active.
+ * - every handle gets `handleAttrs(handle)` and is shown only while the block is active;
+ * - nothing else may make the outer element larger: the handle is placed by its edges, so the caption is taken out of the flow.
  */
 import { reactive } from 'vue';
 import { useDragResize, type Handle } from 'vue-drag-resize';
@@ -1046,6 +1122,12 @@ const { root, content, rect, isActive, isDragging, rootAttrs, contentAttrs, hand
   overflow: hidden;
   clip-path: inset(50%);
 }
+figcaption {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  white-space: nowrap;
+}
 </style>
 ```
 
@@ -1079,25 +1161,27 @@ What the library does, what is checked, and what your application has to add.
 
 | Key | Where | Action |
 | --- | --- | --- |
-| Tab | | To the block. The focused block becomes active, and the next Tab goes to its handles |
+| Tab | | To the block. The focused block becomes active. The next Tab goes to the fields, buttons and links inside it, and then to its handles |
 | Arrows | block | Move by 1 pixel, or by one step of the grid |
-| Arrows | handle | Resize by that handle. The top and bottom handles react to Up and Down, the side ones to Left and Right, the corner ones to all four |
+| Arrows | handle | Resize by that handle. The top and bottom handles react to Up and Down, the side ones to Left and Right, the corner ones to all four. Other arrows, Enter and Space do nothing |
 | Shift + arrows | block, handle | 10 times further |
-| Escape | during a drag or a resize with the pointer | Cancel it, and nothing else |
-| Escape | block, handle | Undo what was done with the arrows since the block got focus or was last dragged |
+| Escape | during a drag or a resize with the pointer | Cancel it, and nothing else. Works wherever the focus is |
+| Escape | block, handle | Return everything that was changed from the keyboard since the block got focus, all steps at once |
 
 - Keys work only while the block itself or its handle has focus. Arrows in a field inside the block belong to the field.
 - `isDraggable`, `isResizable`, `axis`, `parentLimitation`, the grid and `aspectRatio` apply to the keyboard too.
-- The state for Escape is remembered before the first arrow. What your code changed before that is not undone.
-- Every key press sends the same events as a drag: `dragstart`, `dragging`, `dragstop`, or the three for resizing.
-- `:keyboard="false"` turns this off and takes the block out of the Tab order.
+- **Escape is not a step back.** Ten arrows on the block and a resize by a handle are one visit, and one Escape returns the position and the size from before them. It returns only the sides that the arrows have changed, each to its value before the first change. A visit ends when the focus leaves the block; a drag or a resize with the pointer starts the count again. For steps back make an Undo of your own: [an example](https://github.com/Bold-Friday/vue-drag-resize/blob/main/docs/recipes/controlled-position.md).
+- A key press that changes the block sends the same events as a gesture of the pointer: `dragstart`, `dragging`, `dragstop`, or the three for resizing. At the edge of the parent, where nothing changes, there are no events. Escape sends one set of them; if a handle was used during the visit, it is the set for resizing.
+- `:keyboard="false"` turns all of this off, also Escape during a drag, and takes the block out of the Tab order.
 - With `preventActiveBehavior` focus does not make the block active, and arrows do nothing until your code sets `isActive`.
 
 ## Screen readers
 
 - The block has `role="group"`, the description "draggable resizable item" and the name from `ariaLabel`. Give every block a name.
 - The handles of an active block have `role="button"` and a label such as "Resize from bottom right". The handles of an inactive block are hidden from screen readers.
-- After a change from the keyboard the new position and size are announced, 300 ms after the last key: "x 120, y 40, width 200, height 100". Your own text:
+- **A handle has the role of a button, but it cannot be pressed: Enter and Space do nothing.** Only the arrows work on it. If your users need to enter a size, add a field or buttons, as [below](#what-your-application-has-to-add).
+- The keys of the block (arrows, Shift with arrows, Escape) are listed in its `aria-keyshortcuts`.
+- 300 ms after the last change from the keyboard the block puts the new position and size into a hidden element with `aria-live="polite"`: "x 120, y 40, width 200, height 100". Screen readers are expected to read such text, but this was not checked with a real one. Your own text:
 
 ```html
 <VueDragResize aria-label="Logo" :ariaValueText="({ width, height }) => `${width} by ${height} pixels`" />
@@ -1111,9 +1195,9 @@ A handle is drawn as 8 pixels (`stickSize`), but it reacts to a press in an area
 
 ## What is checked
 
-By tests in a simulated browser: every key in the table, the limits, the grid, the events, the roles, labels and announcements.
+By tests in a simulated browser: every key in the table, the limits, the grid, the events, the roles and labels, and the text for screen readers.
 
-By tests in desktop Chrome: Tab, arrows on the block and on a handle, Escape, the announcement, the press areas of a 50 × 50 block, dragging with an emulated finger.
+By tests in desktop Chrome: Tab, arrows on the block and on a handle, Escape, the text for screen readers, the press areas of a 50 × 50 block, dragging with an emulated finger.
 
 **Not checked yet:** real screen readers (VoiceOver, NVDA), a real phone, Safari and Firefox. Some screen readers use the arrow keys themselves until the user turns this mode off. If something does not work for you, [tell us](https://github.com/Bold-Friday/vue-drag-resize/issues).
 
@@ -1126,20 +1210,23 @@ Some people can press but cannot drag, and cannot use a keyboard either. For the
 import { ref } from 'vue';
 import VueDragResize from 'vue-drag-resize';
 
-const STEP = 20;
+/** The smallest size, the same as the default `minw` and `minh`. */
+const MIN = 50;
+const step = ref(20);
 const box = ref({ x: 40, y: 40, w: 200, h: 120 });
 </script>
 
 <template>
   <div role="group" aria-label="Position and size of the card">
-    <button type="button" @click="box.x -= STEP">Left</button>
-    <button type="button" @click="box.x += STEP">Right</button>
-    <button type="button" @click="box.y -= STEP">Up</button>
-    <button type="button" @click="box.y += STEP">Down</button>
-    <button type="button" @click="box.w += STEP">Wider</button>
-    <button type="button" :disabled="box.w <= 60" @click="box.w -= STEP">Narrower</button>
-    <button type="button" @click="box.h += STEP">Taller</button>
-    <button type="button" :disabled="box.h <= 60" @click="box.h -= STEP">Shorter</button>
+    <button type="button" @click="step = step === 20 ? 1 : 20">Step: {{ step }}</button>
+    <button type="button" @click="box.x -= step">Left</button>
+    <button type="button" @click="box.x += step">Right</button>
+    <button type="button" @click="box.y -= step">Up</button>
+    <button type="button" @click="box.y += step">Down</button>
+    <button type="button" @click="box.w += step">Wider</button>
+    <button type="button" :disabled="box.w <= MIN" @click="box.w = Math.max(MIN, box.w - step)">Narrower</button>
+    <button type="button" @click="box.h += step">Taller</button>
+    <button type="button" :disabled="box.h <= MIN" @click="box.h = Math.max(MIN, box.h - step)">Shorter</button>
   </div>
   <div style="position: relative; width: 600px; height: 400px; border: 1px solid #ccc">
     <VueDragResize
@@ -1156,9 +1243,77 @@ const box = ref({ x: 40, y: 40, w: 200, h: 120 });
 </template>
 ```
 
-Fields for exact numbers work the same way: bind them to the same values.
+The first button changes the step, so any number can be reached by single presses. Fields for exact numbers work the same way: bind them to the same values.
 
 `parentLimitation` also applies to these changes, so the buttons cannot push the block out. `minw` and `minh` do not: they are for gestures, so the buttons above check the smallest size themselves.
+
+---
+
+Source: https://github.com/Bold-Friday/vue-drag-resize/blob/main/docs/recipes/action-button-outside.md
+
+# Action button outside the block
+
+A toolbar with a Delete button that works with the selected block.
+
+A press anywhere outside the block makes it inactive. The block does this on `pointerdown`, before the button gets its `click`. So if you clear your selection in `@deactivated`, the button finds nothing selected. Keep the selection in your own data instead:
+
+```vue
+<script setup lang="ts">
+import { ref } from 'vue';
+import VueDragResize from 'vue-drag-resize';
+
+const notes = ref([
+  { id: 1, text: 'First note', x: 40, y: 40 },
+  { id: 2, text: 'Second note', x: 240, y: 120 },
+]);
+/** Not cleared in `deactivated`: a press on the button sends that event before the button gets its `click`. */
+const selectedId = ref<number | null>(null);
+
+function remove() {
+  notes.value = notes.value.filter((note) => note.id !== selectedId.value);
+  selectedId.value = null;
+}
+</script>
+
+<template>
+  <button type="button" :disabled="selectedId === null" @click="remove">Delete the selected note</button>
+  <!-- `.self`: only a press on the empty part of the board clears the selection. -->
+  <div class="board" @pointerdown.self="selectedId = null">
+    <VueDragResize
+      v-for="note in notes"
+      :key="note.id"
+      v-model:x="note.x"
+      v-model:y="note.y"
+      :w="160"
+      :h="80"
+      :class="{ selected: note.id === selectedId }"
+      :ariaLabel="note.text"
+      @activated="selectedId = note.id"
+      @keydown.delete.self="remove"
+    >
+      {{ note.text }}
+    </VueDragResize>
+  </div>
+</template>
+
+<style scoped>
+.board {
+  position: relative;
+  width: 600px;
+  height: 400px;
+  background: #f6f7f9;
+}
+.selected {
+  box-shadow: 0 0 0 2px #1a73e8;
+}
+</style>
+```
+
+- `activated` comes after a press on the block and after Tab. `selectedId` then stays until another block is selected or the empty part of the board is pressed.
+- After a press on the button the block hides its handles, because it is not active any more. The class `selected` still shows what the button is about.
+- `@pointerdown.stop` on the button does not help: the block sees the press before the button does.
+- From the keyboard the way to the button can go through other blocks, and each of them becomes selected. That is why the Delete and Backspace keys work on the block itself. With `.self` they do not touch the text in a field inside the block.
+- To keep the handles visible too, control the activity yourself: [`preventActiveBehavior`](https://github.com/Bold-Friday/vue-drag-resize/blob/main/docs/api.md#preventactivebehavior).
 
 ---
 
@@ -1192,7 +1347,7 @@ function start() {
 
 /** Runs once after a gesture of the user or a change from a button. */
 function stop() {
-  // A gesture that was cancelled with Escape has changed nothing.
+  // A drag that was cancelled has changed nothing.
   if (JSON.stringify(before) !== JSON.stringify(box.value)) history.value.push(before);
   localStorage.setItem(KEY, JSON.stringify(box.value));
 }
@@ -1235,9 +1390,10 @@ function undo() {
 
 - All four values can be changed at once, as `reset()` does. The block moves there without `dragging` or `resizing` events.
 - `dragstop` and `resizestop` come once after a gesture, when `v-model` already has the new numbers. This is the place to save.
-- A press of an arrow key is a gesture too, so every press gets into the history.
+- Every press of an arrow key that changes the block is a gesture too, so it gets into the history. So does Escape after the arrows: it returns everything done from the keyboard in one step, and Undo after it brings that back.
 - While the user holds the block, the pointer decides. If your code changes `x` or `y` during a drag, the block goes there only until the next movement of the pointer. To move it for good, wait for `dragstop`.
 - A new `w` or `h` during a drag is applied at once and stays, also after Escape: a cancel returns only what the gesture has changed. During a resize the pointer decides about all four.
+- To save only once, in `dragstop`, without `v-model`, do not add `@update:x`: see [v-model and one-way props](https://github.com/Bold-Friday/vue-drag-resize/blob/main/docs/api.md#v-model-and-one-way-props).
 - To limit the position, store your own number in the listener of `update:x`: with `v-model` the value of the application wins after every step.
 
 ---
@@ -1269,7 +1425,8 @@ const widgets = ref<Widget[]>([
   { id: 2, title: 'Orders', x: 320, y: 0, w: 300, h: 160 },
   { id: 3, title: 'Errors', x: 0, y: 180, w: 620, h: 200 },
 ]);
-const activeId = ref<number | null>(null);
+/** The widget that was pressed last. It stays above the others. */
+const topId = ref<number | null>(null);
 let nextId = 4;
 
 function add() {
@@ -1298,10 +1455,10 @@ function remove(id: number) {
       :gridX="CELL"
       :gridY="CELL"
       :parentLimitation="true"
-      :z="widget.id === activeId ? 1 : 0"
+      :z="widget.id === topId ? 1 : 0"
       :ariaLabel="widget.title"
       contentClass="widget"
-      @activated="activeId = widget.id"
+      @activated="topId = widget.id"
     >
       <div class="inside">
         <strong>{{ widget.title }}</strong>
@@ -1316,8 +1473,8 @@ function remove(id: number) {
   position: relative;
   width: 640px;
   height: 400px;
-  /* The same step as `gridX` and `gridY`. */
-  background: #f6f7f9 radial-gradient(#c5ccd6 1px, transparent 1px) 0 0 / 20px 20px;
+  /* The same step as `gridX` and `gridY`. A dot is in the middle of its tile, so the tiles are moved by half a step. */
+  background: #f6f7f9 radial-gradient(#c5ccd6 1px, transparent 1px) -10px -10px / 20px 20px;
 }
 .widget {
   background: #fff;
@@ -1333,8 +1490,8 @@ function remove(id: number) {
 ```
 
 - `:key` is the id of the widget. With an index as the key, removing one widget moves the others.
-- The user moves and resizes by steps of the grid. The numbers that you set yourself should already be on the grid, because they are used as they are.
-- `z` lifts the active widget above the others.
+- The user moves and resizes by steps of the grid. If `gridX` does not fit into the width of the board a whole number of times, a block at the right edge stands at the edge, not on a line. The numbers that you set yourself should already be on the grid, because they are used as they are.
+- `z` keeps the widget that was pressed last above the others, also when it is not active any more.
 - Widgets may overlap. The library does not push neighbors away and does not arrange them.
 - To save the layout, save `widgets` in `@dragstop` and `@resizestop`.
 
@@ -1344,11 +1501,11 @@ Source: https://github.com/Bold-Friday/vue-drag-resize/blob/main/docs/recipes/im
 
 # Image crop box
 
-A frame over a picture. The picture is shown at half of its size, and the result is cut from the full one.
+A frame over a picture. The picture is shown 480 pixels wide, and the result is cut from the picture in its full size.
 
 ```vue
 <script setup lang="ts">
-import { ref } from 'vue';
+import { onMounted, ref } from 'vue';
 import VueDragResize from 'vue-drag-resize';
 
 // Put the address of your picture here. A picture from another domain must allow it with CORS headers.
@@ -1362,10 +1519,14 @@ const source =
 const picture = ref<HTMLImageElement | null>(null);
 const box = ref({ x: 60, y: 40, w: 240, h: 180 });
 const result = ref('');
+const loaded = ref(false);
+
+// A page rendered on a server may have loaded the picture before the script has started.
+onMounted(() => (loaded.value = picture.value!.naturalWidth > 0));
 
 function crop() {
   const image = picture.value!;
-  // The picture is shown smaller than it is, so the box is recalculated to its real pixels.
+  // The picture is shown at another size, so the box is recalculated to its real pixels.
   const scale = image.naturalWidth / image.clientWidth;
   const { x, y, w, h } = box.value;
   const canvas = document.createElement('canvas');
@@ -1380,7 +1541,7 @@ function crop() {
 
 <template>
   <div class="stage">
-    <img ref="picture" :src="source" crossorigin="anonymous" alt="Picture to crop" />
+    <img ref="picture" :src="source" crossorigin="anonymous" alt="Picture to crop" @load="loaded = true" />
     <VueDragResize
       v-model:x="box.x"
       v-model:y="box.y"
@@ -1395,7 +1556,7 @@ function crop() {
     />
   </div>
   <p>
-    <button type="button" @click="crop">Crop</button>
+    <button type="button" :disabled="!loaded" @click="crop">Crop</button>
     {{ box.w }} × {{ box.h }}
   </p>
   <img v-if="result" :src="result" width="240" alt="Cropped picture" />
@@ -1405,13 +1566,12 @@ function crop() {
 .stage {
   position: relative;
   width: 480px;
-  height: 320px;
   overflow: hidden;
 }
 .stage img {
+  /* No height: it follows the proportions of the picture. */
   display: block;
   width: 100%;
-  height: 100%;
 }
 .crop-box {
   /* Darkens everything outside the box. */
@@ -1422,6 +1582,8 @@ function crop() {
 
 - `isActive` with `preventActiveBehavior` keeps the handles visible all the time.
 - For a frame of any proportions remove `aspectRatio`.
+- The picture keeps its own proportions, so one scale is right for both axes. If you give it a fixed width and height, count the vertical scale on its own: `naturalHeight / clientHeight`.
+- Crop is off until the picture is loaded: before that it has no size.
 - A picture from another domain can be shown without permission, but the browser does not let a page read its pixels. The server has to send `Access-Control-Allow-Origin`.
 
 ---
@@ -1430,7 +1592,7 @@ Source: https://github.com/Bold-Friday/vue-drag-resize/blob/main/docs/recipes/nu
 
 # Nuxt
 
-`app/app.vue` or any page. `<ClientOnly>` is not needed.
+[Install the package](https://github.com/Bold-Friday/vue-drag-resize/blob/main/docs/guide.md#install) as usual. `app/app.vue` or any page. `<ClientOnly>` is not needed.
 
 ```vue
 <script setup lang="ts">
@@ -1458,7 +1620,7 @@ const h = ref(120);
 - `w="auto"` and `h="auto"` get their size in the browser: there is nothing to measure on the server.
 - If the position is stored in `localStorage`, read it in `onMounted`, as in [the recipe about saving](https://github.com/Bold-Friday/vue-drag-resize/blob/main/docs/recipes/controlled-position.md). Otherwise the HTML from the server and the page in the browser differ.
 
-Checked with Nuxt 4.7.1 and Vue 3.5.48: this page was type-checked, built with `nuxt generate` and opened in desktop Chrome. The block is in its place without JavaScript, the page starts without hydration warnings, and the block can be dragged. This check is in `scripts/check-pack.mjs`.
+Checked in December 2026 with Nuxt 4.7.1 and Vue 3.5.48: this page was type-checked, built with `nuxt generate` and opened in desktop Chrome. The block is in its place without JavaScript, the page starts without hydration warnings, and the block can be dragged. This check is in `scripts/check-pack.mjs`.
 
 ---
 
@@ -1481,13 +1643,15 @@ const box = ref({ x: 230, y: 480, w: 150, h: 50 });
 
 /** Where to put the signature in the PDF. PDF counts from the bottom left corner of the page. */
 const placement = computed(() => {
-  const scale = PAGE.width / VIEW.width;
+  // Two scales: a page rounded to whole pixels has slightly different proportions.
+  const scaleX = PAGE.width / VIEW.width;
+  const scaleY = PAGE.height / VIEW.height;
   const { x, y, w, h } = box.value;
   return {
-    x: Math.round(x * scale),
-    y: Math.round(PAGE.height - (y + h) * scale),
-    width: Math.round(w * scale),
-    height: Math.round(h * scale),
+    x: Math.round(x * scaleX),
+    y: Math.round(PAGE.height - (y + h) * scaleY),
+    width: Math.round(w * scaleX),
+    height: Math.round(h * scaleY),
   };
 });
 </script>
@@ -1529,7 +1693,7 @@ const placement = computed(() => {
 </style>
 ```
 
-- The block works in pixels of the page on the screen. `placement` turns them into PDF points, counted from the bottom left corner, as PDF does.
+- The block works in pixels of the page on the screen. `placement` turns them into PDF points, counted from the bottom left corner, as PDF does. A signature at the bottom edge of the page gets `y: 0`.
 - `sticks` leaves only the corner handles, and `aspectRatio` keeps the signature from being stretched.
 - The library does not change the PDF. Send `placement` and the number of the page to the code that does.
 
@@ -1610,7 +1774,13 @@ textarea {
 
 - `dragHandle` is a CSS selector inside the block. Elements inside the title bar drag the window too, so the Close button can be both pressed and dragged by.
 - On touch screens only the title bar stops scrolling.
-- For a window as high as its text use `h="auto"`. With `parentLimitation` it does not get higher than the parent; add `overflow: auto` to `.vdr-content` to scroll what does not fit.
+- For a window as high as its content set the height in the data, not one more `h` on the tag:
+
+  ```ts
+  const box = ref<{ x: number; y: number; w: number; h: number | 'auto' }>({ x: 40, y: 30, w: 280, h: 'auto' });
+  ```
+
+  A `textarea` does not grow while you type in it; ordinary text and an element with `contenteditable` do. With `parentLimitation` the window does not get higher than the parent; add `overflow: auto` to `.vdr-content` to scroll what does not fit.
 - The position is kept in `box`, so the window opens where it was closed.
 - Selecting text with the mouse right up to the corner of an active block can end on a handle, and Chrome then drops the selection. The margin around the field prevents that.
 
@@ -1620,7 +1790,7 @@ Source: https://github.com/Bold-Friday/vue-drag-resize/blob/main/docs/recipes/zo
 
 # Zoomable canvas
 
-A canvas with `transform: scale()`. The blocks follow the pointer at any zoom.
+A canvas with `transform: scale()`. The blocks follow the pointer at any zoom, as long as the zoom and the scroll of the viewport do not change during the gesture.
 
 ```vue
 <script setup lang="ts">
@@ -1680,7 +1850,8 @@ const blocks = ref([
 
 - `parentScaleX` and `parentScaleY` are the same numbers as in `transform: scale()`.
 - `x`, `y`, `w` and `h` do not depend on the zoom: they are in the canvas's own pixels.
-- The handles keep their size on the screen.
+- Do not change the zoom or scroll the viewport while the user holds a block: the block moves away from the pointer. Scrolling of the whole page is taken into account, scrolling of an element inside it is not.
+- The handles keep their size on the screen. On a small block they are reduced so that they do not cover each other.
 - Several scales one inside another are multiplied: pass the product.
 - A rotated parent is not supported.
 
@@ -1690,7 +1861,7 @@ Source: https://github.com/Bold-Friday/vue-drag-resize/blob/main/MIGRATION.md
 
 # Migration to 3.0
 
-In most projects it is enough to change the version. The props and events have the same names, types and default values.
+In most projects it is enough to change the version. The props and events have the same names. Two things differ in types and default values: the argument of `clicked` is now a `PointerEvent`, and `dragHandle` and `dragCancel` are `undefined` by default, not `null`.
 
 ```bash
 npm i vue-drag-resize@next
@@ -1698,7 +1869,7 @@ npm i vue-drag-resize@next
 
 | Your Vue | Version of vue-drag-resize | Install |
 | --- | --- | --- |
-| 3.3 or newer | 3.x | `npm i vue-drag-resize@next` |
+| 3.3 or newer, below 4 | 3.x | `npm i vue-drag-resize@next` |
 | 2.x | 1.5.4, frozen | `npm i vue-drag-resize@vue2` |
 
 - [From 1.x (Vue 2)](#from-1x-vue-2)
@@ -1725,13 +1896,13 @@ npm i vue-drag-resize@next
 
 ## From 2.x (Vue 3)
 
-1. Update Vue to 3.3 or newer.
+1. Update Vue to 3.3 or newer first. On an older Vue npm stops with a conflict of versions, and the component is not checked there.
 2. Remove the workarounds: a changing `key`, `setTimeout` or `nextTick` around `x`, `y`, `w`, `h`, `@mousedown.stop` on fields, your own `.d.ts` file, a patched copy of the component.
 3. Read the list below.
 
 ## Coming from a fork or from `vue-drag-resize/src`
 
-Before 3.0 there was no working version for Vue 3 under the usual name, so people installed the fork `vue3-drag-resize` or imported the source file of the component. This path is no longer needed. Two lines change.
+Before 3.0 plain `npm i vue-drag-resize` gave the version for Vue 2, and the version for Vue 3 was only under a tag. So people installed the fork `vue3-drag-resize` or imported the source file of the component. This path is no longer needed. Two lines change.
 
 The fork, `package.json`:
 
@@ -1771,7 +1942,8 @@ If you wrote your own `declare module 'vue-drag-resize'`, delete it: it hides th
 - `minw`, `minh`, `maxw`, `maxh` and the grid limit only the user. Your code may set a smaller size or a position between the grid lines.
 - With `parentLimitation` the values from code, including the first ones, are brought inside the parent: a block that is too large is reduced, then moved inside. `update:x` and the other `update:` events tell you the new values.
 - When the parent changes its size, a block with `parentLimitation` moves inside the new limits, and returns when there is room again.
-- Values from your code apply at once, also while the user holds the block. During a drag the pointer decides about `x` and `y`: your new `x` stays only until the next movement, but a new `w` or `h` stays for good. During a resize the pointer decides about all four. With `v-model` your value is checked after every step: if you store another number, or keep the old one, the block takes it. So store the value right away in the handler of `update:x`; if you store it later, for example with a debounce, the block jumps back in the meantime. Escape and `cancel()` return the sides that the gesture owns: `x` and `y` after a drag (only one of them with `axis="x"` or `axis="y"`), all four after a resize.
+- Without `v-model` your `x` keeps its old number after a drag. Writing that same number once more does not return the block, because the prop does not change: use `v-model:x` or `moveTo()`. [More](https://github.com/Bold-Friday/vue-drag-resize/blob/main/docs/api.md#when-a-new-value-is-applied)
+- Values from your code apply at once, also while the user holds the block. During a drag the pointer decides about `x` and `y`: your new `x` stays only until the next movement, but a new `w` or `h` stays for good, and with `axis="x"` a new `y` does too. During a resize the pointer decides about all four. With `v-model` your value is checked after every step: if you store another number, or keep the old one, the block takes it. So store the value right away in the handler of `update:x`; if you store it later, for example with a debounce, the block jumps back in the meantime. Escape and `cancel()` return the sides that the gesture owns: `x` and `y` after a drag (only one of them with `axis="x"` or `axis="y"`), all four after a resize.
 - A handler of `update:x` next to `:x` makes the block controlled, even if it only shows a hint. An editor that writes the position to its store once, in `dragstop`, must not bind it: the store keeps the old `x` during the drag, so the block would stand still. Show the hint in `dragging`:
 
   ```html
@@ -1787,24 +1959,27 @@ If you wrote your own `declare module 'vue-drag-resize'`, delete it: it hides th
 
 ### Press, click and drag
 
-- A drag starts after the pointer has moved by 3 pixels. A plain click sends only `clicked`, no `dragging` and no `dragstop`. Set `:dragThreshold="0"` to start at once.
+- A drag starts after the pointer has moved by 3 pixels. A plain click sends only `clicked`, no `dragging` and no `dragstop`. Set `:dragThreshold="0"` to start with the first movement.
 - A press on a handle without a movement sends nothing.
 - `dragging` is not sent once more right before `dragstop`. The release does not move the block: the result is what is on the screen.
-- After `cancel()`, Escape and an arrow key `dragstop` or `resizestop` comes after the answer of your page, usually on the next tick of Vue, with the values that the page has accepted.
+- After `cancel()`, Escape and an arrow key `dragstop` or `resizestop` comes after the answer of your page, usually on the next tick of Vue, with the values that the page has accepted. If the block is removed before that, the event comes earlier and may have a number that you have refused: take the position from your own data.
+- After `cancel()` the end event has no browser event. After `pointercancel` the block stays where it is, as before.
 - A change of `axis` during a drag works from the next drag.
 - After a real drag the browser's `click` on the block is swallowed, so a button inside it does not fire. Clicks on the rest of the page are not touched.
 - A press on `input`, `textarea`, `select`, `option` or `contenteditable` does not start a drag. Buttons and links can still be dragged by.
-- The component does not call `preventDefault()` or `stopPropagation()` on a press any more. Your own listeners outside the block now see it. To stop it, write `@clicked.stop`.
+- The component does not call `preventDefault()` or `stopPropagation()` on a press any more. Your own listeners outside the block now see it. To stop it, write `@pointerdown.stop` on the component. `@clicked.stop` is not enough: a press on a handle sends no `clicked`. Listeners in the capture phase see the press in any case.
+- A press on an inactive block sends `activated` and `update:isActive` before `clicked`.
 - The component listens to pointer events, not to mouse and touch events. `@mousedown.stop` inside the block no longer prevents dragging: use `dragCancel`, or `@pointerdown.stop`. The argument of `clicked` is a `PointerEvent`, so it has no `touches`. Tests that send `mousedown` must send `pointerdown`, `pointermove` and `pointerup`.
 - `@dragstart` on the component is now the component's own event. Before, it was the browser's event of the root element.
-- On touch screens the body of the block does not scroll the page while the block can be dragged. With `dragHandle` only the handle blocks scrolling; with `axis="x"` or `axis="y"` the page scrolls in the other direction.
+- On touch screens the body of the block does not scroll the page while the block can be dragged. With `dragHandle` only that element and the handles for resizing block scrolling; with `axis="x"` or `axis="y"` the page scrolls in the other direction.
 
 ### Active state
 
 - A press on another block deactivates this one. Before, both stayed active.
+- `deactivated` after a press outside comes before the `click` of the pressed button. A toolbar for the selected block keeps the selection in its own data: [Action button outside the block](https://github.com/Bold-Friday/vue-drag-resize/blob/main/docs/recipes/action-button-outside.md).
 - `deactivated` is not sent when an inactive block appears on the page. `activated` is still sent for a block with `isActive`.
 - The handles are visible only while they work. Before, with `isActive="true"` they stayed visible after a press outside but did nothing.
-- Focus from the keyboard makes the block active, and arrows move it. `:keyboard="false"` turns this off and takes the block out of the tab order. In 1.x the block could not take focus at all.
+- Focus from the keyboard makes the block active, and arrows move it. One Escape returns everything that was changed from the keyboard since then. `:keyboard="false"` turns this off and takes the block out of the tab order. In 1.x the block could not take focus at all.
 - In nested blocks only the closest one reacts.
 
 ### Geometry
@@ -1813,7 +1988,7 @@ If you wrote your own `declare module 'vue-drag-resize'`, delete it: it hides th
 - With `aspectRatio` and `snapToGrid` the leading side snaps to the grid and the other one keeps the ratio.
 - With `aspectRatio` and without `parentLimitation` the edge handles are not limited by the parent.
 - A block that is already smaller than `minw` or `minh` keeps its size until the user makes it larger.
-- `gridX="0"` or `gridY="0"` turns the grid off along that axis.
+- `:gridX="0"` or `:gridY="0"` turns the grid off along that axis.
 - `w="auto"` and `h="auto"` follow the content until the user resizes that side. In 1.5.4 the size stayed `auto` forever and could not be changed; in 2.x it was measured once.
 - With `parentLimitation` an `auto` side is never larger than the parent. Content that does not fit goes on outside the block; to scroll it, add `overflow: auto` to `.vdr-content` in your CSS.
 - `update:w` and `update:h` may carry `'auto'`: when Escape or `cancel()` returns a block that had this size. A block that never had it sends only numbers.
@@ -1821,14 +1996,14 @@ If you wrote your own `declare module 'vue-drag-resize'`, delete it: it hides th
 ### Markup and styles
 
 - All old class names are still there. New elements: a hidden text for screen readers in the active block.
-- The styles are added to the start of `<head>`, so your styles win over them. For server rendering (Nuxt) and for a strict Content Security Policy import the file yourself:
+- The styles are added to the start of `<head>`, so your rule with the same specificity wins. For server rendering (Nuxt) and for a strict Content Security Policy import the file yourself:
 
   ```js
   import 'vue-drag-resize/style.css';
   ```
 
-  To use only your own styles, set `--vdr-css: 1` on `:root`.
-- The size and position of the handles come from CSS, not from inline styles. Use `stickSize` or `--vdr-handle-size` to change the size. On a small block large handles are reduced to the distance between them, down to 8 pixels, so that they do not cover each other.
+  To use only your own styles, set `--vdr-css: 1` on `:root`. Any value counts, even `0`.
+- The size and position of the handles come from CSS, not from inline styles. Use `stickSize` or `--vdr-handle-size` to change the size. On a small block large handles are reduced to the distance between them, down to 8 pixels, so that they cover each other less.
 - The rule for `.content-container` no longer applies to elements of your page with the same class.
 
 ### Package

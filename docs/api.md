@@ -16,7 +16,7 @@ All props are optional and react to changes at any time, also [during a gesture]
 
 #### `x`
 
-`number`, default `0`. Distance from the left edge of the parent in pixels. Supports `v-model:x`.
+`number`, default `0`. Distance from the left edge of the parent in pixels. Supports `v-model:x`: [how it differs from `:x`](#v-model-and-one-way-props).
 
 ```html
 <VueDragResize v-model:x="left" />
@@ -24,7 +24,7 @@ All props are optional and react to changes at any time, also [during a gesture]
 
 #### `y`
 
-`number`, default `0`. Distance from the top edge of the parent in pixels. Supports `v-model:y`.
+`number`, default `0`. Distance from the top edge of the parent in pixels. Supports `v-model:y`: [how it differs from `:y`](#v-model-and-one-way-props).
 
 ```html
 <VueDragResize v-model:y="top" />
@@ -32,7 +32,7 @@ All props are optional and react to changes at any time, also [during a gesture]
 
 #### `w`
 
-`number | 'auto'`, default `200`. Width in pixels. `'auto'` takes the width of the content and follows it until the user resizes the block. With `parentLimitation` it is never larger than the parent. Supports `v-model:w`.
+`number | 'auto'`, default `200`. Width in pixels. `'auto'` takes the width of the content and follows it until the user changes the width. The height is separate. With `parentLimitation` it is never larger than the parent. Supports `v-model:w`.
 
 ```html
 <VueDragResize v-model:w="width" />
@@ -41,7 +41,7 @@ All props are optional and react to changes at any time, also [during a gesture]
 
 #### `h`
 
-`number | 'auto'`, default `200`. Height in pixels. `'auto'` takes the height of the content and follows it until the user resizes the block. With `parentLimitation` it is never larger than the parent. Supports `v-model:h`.
+`number | 'auto'`, default `200`. Height in pixels. `'auto'` takes the height of the content and follows it until the user changes the height. The width is separate. With `parentLimitation` it is never larger than the parent. Supports `v-model:h`.
 
 ```html
 <VueDragResize :w="300" h="auto">Any text</VueDragResize>
@@ -107,7 +107,7 @@ Content that does not fit into the parent goes on outside the block. To scroll i
 
 #### `isResizable`
 
-`boolean`, default `true`. Whether the user can resize the block. With `false` the handles are not shown.
+`boolean`, default `true`. Whether the user can resize the block. With `false` the handles stay in the HTML with the class `not-resizable`, and the styles of the component hide them (`display: none`). The same is true for an inactive block.
 
 ```html
 <VueDragResize :isResizable="false" />
@@ -139,7 +139,7 @@ Content that does not fit into the parent goes on outside the block. To scroll i
 
 #### `stickSize`
 
-`number`, default `8`. Visible size of the handles in pixels. The area that reacts to a press is larger: see [accessibility.md](accessibility.md#size-of-the-press-area). On a small block large handles are reduced to the distance between their centers, but not below 8 pixels, so that they do not cover each other. While the prop has its default value, the CSS variable `--vdr-handle-size` works too.
+`number`, default `8`. Visible size of the handles in pixels. The area that reacts to a press is larger: see [accessibility.md](accessibility.md#size-of-the-press-area). On a small block large handles are reduced to the distance between their centers, but not below 8 pixels, so that they cover each other less. On a block smaller than 16 pixels they still overlap. While the prop has its default value, the CSS variable `--vdr-handle-size` works too.
 
 ```html
 <VueDragResize :stickSize="12" />
@@ -147,7 +147,7 @@ Content that does not fit into the parent goes on outside the block. To scroll i
 
 #### `dragHandle`
 
-`string`, default `undefined`. CSS selector. A drag starts only from matching elements inside the block and from what is in them.
+`string`, default `undefined`. CSS selector. A drag starts only from matching elements inside the block and from what is in them. The handles for resizing are not affected.
 
 ```html
 <VueDragResize dragHandle=".title"><p class="title">Drag here</p></VueDragResize>
@@ -163,7 +163,7 @@ Content that does not fit into the parent goes on outside the block. To scroll i
 
 #### `dragThreshold`
 
-`number`, default `3`. How far the pointer must move, in screen pixels, before a press becomes a drag. Resizing starts with the first movement.
+`number`, default `3`. How far the pointer must move, in screen pixels, before a press becomes a drag. With `0` a drag starts with the first movement; a press without a movement is never a drag. Resizing starts with the first movement.
 
 ```html
 <VueDragResize :dragThreshold="8" />
@@ -173,7 +173,7 @@ Content that does not fit into the parent goes on outside the block. To scroll i
 
 #### `parentLimitation`
 
-`boolean`, default `false`. Keeps the block inside the parent, both for the user and for the values from your code.
+`boolean`, default `false`. Keeps the block inside the parent, both for the user and for the values from your code. While the parent has no width or no height (it is hidden, for example), there is no limit along that side.
 
 ```html
 <VueDragResize :parentLimitation="true" />
@@ -197,7 +197,7 @@ Content that does not fit into the parent goes on outside the block. To scroll i
 
 #### `snapToGrid`
 
-`boolean`, default `false`. The user moves and resizes the block in steps of `gridX` and `gridY`. Values from your code do not snap.
+`boolean`, default `false`. The user moves and resizes the block in steps of `gridX` and `gridY`. When the block is moved, the edge that is closer to a line of the grid lands on it. `parentLimitation` is applied after that, so at the edge of the parent the block can stand between the lines. Values from your code do not snap.
 
 ```html
 <VueDragResize :snapToGrid="true" :gridX="20" :gridY="20" />
@@ -247,7 +247,7 @@ Content that does not fit into the parent goes on outside the block. To scroll i
 
 #### `preventActiveBehavior`
 
-`boolean`, default `false`. The user does not change the active state, only `isActive` does. An inactive block can then be neither dragged nor resized.
+`boolean`, default `false`. The user does not change the active state, only `isActive` does. An inactive block can then be neither dragged nor resized. If you set `isActive` in `clicked`, that press only selects the block; the next one can drag it. Focus from the keyboard does not make the block active either: set `isActive` in `@focusin`.
 
 ```html
 <VueDragResize :isActive="selectedId === item.id" :preventActiveBehavior="true" />
@@ -273,7 +273,7 @@ Content that does not fit into the parent goes on outside the block. To scroll i
 
 #### `ariaValueText`
 
-`(rect: DragResizeRect) => string`. By default the text is "x 120, y 40, width 200, height 100". What a screen reader says after a change from the keyboard.
+`(rect: DragResizeRect) => string`. By default the text is "x 120, y 40, width 200, height 100". The text for screen readers after a change from the keyboard.
 
 ```html
 <VueDragResize :ariaValueText="(rect) => `${rect.width} by ${rect.height} pixels`" />
@@ -289,29 +289,66 @@ Content that does not fit into the parent goes on outside the block. To scroll i
 <VueDragResize contentClass="card" />
 ```
 
+### `v-model` and one-way props
+
+`x`, `y`, `w` and `h` can be bound in two ways:
+
+- **One-way, `:x="x"`.** The prop says where the block is, and the user moves it from there. Your `x` does not change. Save the result once, in `dragstop`.
+- **`v-model:x="x"`**, the same as `:x` together with `@update:x`. Your value then wins after every step: if you have stored another number than the one from `update:x`, or have not stored it at all, the block takes yours. This is how you can limit or refuse a move.
+
+**A listener of `update:x` next to `:x` always means the second way, even if it only shows a hint.** If it does not store the number, the block stands still. Show the hint in `dragging` instead:
+
+```html
+<!-- The block does not move: `item.x` is the same until the end of the drag. -->
+<VueDragResize :x="item.x" @update:x="hint = $event" @dragstop="save" />
+
+<!-- Works. -->
+<VueDragResize :x="item.x" @dragging="hint = $event.left" @dragstop="save" />
+```
+
+This rule is for `x`, `y`, `w` and `h`. `isActive` is different: if you do not store `update:isActive`, the block stays as the user has left it. To decide about it yourself, use [`preventActiveBehavior`](#preventactivebehavior).
+
+### When a new value is applied
+
+The block looks at a prop when the prop changes. For every side it remembers the last number that it and your page have exchanged: the one it got from the prop or the one it sent in `update:x`. If the prop has changed to another number, it is applied at once. If it has changed to that same number, nothing happens.
+
+- **A rounded number that comes back is not a command.** In a scaled parent the block can stand at 10.4. It sends 10, `v-model` returns 10, and the block stays at 10.4.
+- **10, then 20, then 10** are two commands. The block goes to 20 and back to 10.
+- **Writing the number that the prop already has is not a command.** With `:x="10"` and without `v-model` the user has moved the block to 50. Your `x` is still 10. When you write 10 once more, the prop does not change, so Vue tells the block nothing. Use `v-model:x`, or call [`moveTo(10, y)`](#methods) while the user does not hold the block.
+
+After that the limits are applied. If `parentLimitation` changes your number, `update:x` tells you the corrected one.
+
 ### Changes from code during a gesture
 
 Nothing is put off until the end of the gesture:
 
 - While the user holds the block, the pointer decides about the sides that the gesture changes: `x` and `y` in a drag, all four in a resize. A value from your code for such a side is shown at once and stays until the next movement of the pointer.
-- The other sides, `w` and `h` in a drag, follow your code at once and keep your value.
-- With `v-model` the value of your application wins after every step. If it has stored another number than the one from `update:x`, or has not stored it at all, the block takes the number of the application.
-- A cancel returns only the sides that the gesture owns: `x` and `y` after a drag, all four after a resize. A new `w` that your code has set during a drag stays.
+- The other sides follow your code at once and keep your value: `w` and `h` in a drag, and with `axis="x"` also `y`.
+- With `v-model` your value wins after every step, as described above.
+- A release of the pointer changes nothing: the result is what is on the screen.
+- A cancel returns only the sides that the gesture changes: `x` and `y` after a drag (only one of them with `axis="x"` or `axis="y"`), all four after a resize. A new `w` that your code has set during a drag stays.
+- A side that is `'auto'` follows its content during a gesture too, until the user changes that side.
 - New limits (`parentLimitation`, `parentW`, `parentH`, the size of the parent) apply at once.
 - The `axis` of a drag is chosen at its first movement, the one that passes `dragThreshold`. A later change of `axis` is for the next drag.
 - `isResizable`, `sticks` and `isActive` are checked at the first movement of a handle. If the handle is not allowed any more, the resize does not start.
 
 ## Events
 
-`rect` is a [`DragResizeRect`](#types): `{ left, top, width, height }` in whole pixels of the parent. `event` is the browser event behind the change: a `PointerEvent` or a `KeyboardEvent`. It is missing when the gesture was stopped by the method `cancel()`.
+`rect` is a [`DragResizeRect`](#types): `{ left, top, width, height }` in whole pixels of the parent. `event` is the browser event behind the change: a `PointerEvent` or a `KeyboardEvent`. It is missing in the end event when the gesture was stopped by the method `cancel()`.
+
+When the user presses an inactive block, the order is `activated`, `update:isActive`, `clicked`, and then, if the pointer moves, `dragstart`, `dragging` (many times), `dragstop`.
 
 A change of props from your code sends no events except `update:x`, `update:y`, `update:w` and `update:h`, and these only when `parentLimitation` has corrected your values. If the limits change during a gesture, the block is corrected at once and only the `update:` events are sent, without one more `dragging` or `resizing`. A new `isActive` sends `activated` or `deactivated`.
 
-`dragstop` and `resizestop` come at once after a release of the pointer. After an arrow key, Escape and `cancel()` they come a little later, when your application has answered to `update:x` and the others, so that `rect` has the numbers that it has accepted. For one block the end of a gesture always comes before the start of the next one. Between two blocks there is no such order: if an arrow key moves block A and the pointer is released on block B in the same tick, the end of B can come first. In a list, bind the listener with the key of the item: `@dragstop="(rect) => save(item.id, rect)"`.
+`dragstop` and `resizestop` come at once after a release of the pointer. If the browser takes the pointer away (`pointercancel`), the gesture ends where the block is: nothing is returned.
+
+After an arrow key, Escape and `cancel()` they come a little later, when your application has answered to `update:x` and the others, so that `rect` has the numbers that it has accepted. For one block the end of a gesture always comes before the start of the next one. Between two blocks there is no such order: if an arrow key moves block A and the pointer is released on block B in the same tick, the end of B can come first. In a list, bind the listener with the key of the item: `@dragstop="(rect) => save(item.id, rect)"`.
 
 #### `clicked`
 
-`(event: PointerEvent)`. The main mouse button or a finger is pressed on the block, before any drag. A press on a handle does not send it.
+`(event: PointerEvent)`. The main mouse button or a finger is pressed on the block, before any drag. It comes after `activated` and `update:isActive`. A press on a handle does not send it.
+
+To hide the press from the elements around the block, use the browser's event: `@pointerdown.stop`. It works for the handles too. `@clicked.stop` does not: there is no `clicked` for a handle. Listeners in the capture phase see the press in any case.
 
 ```html
 <VueDragResize @clicked="(event) => console.log(event.pointerType)" />
@@ -327,10 +364,10 @@ No arguments. The block became active. Also sent when a block with `isActive` ap
 
 #### `deactivated`
 
-No arguments. The block is no longer active.
+No arguments. The block is no longer active. After a press outside this event comes before the `click` of the pressed button. So do not clear the selection here if a button outside has to work with the selected block: see [the recipe](recipes/action-button-outside.md).
 
 ```html
-<VueDragResize @deactivated="selectedId = null" />
+<VueDragResize @deactivated="closeMenu(item.id)" />
 ```
 
 #### `dragstart`
@@ -353,7 +390,7 @@ No arguments. The block is no longer active.
 
 `(rect, event)`. The move is over or was cancelled. `rect` is where the block is now: after a cancel `left` and `top` are from before the move.
 
-If the block is removed before your application has answered to an arrow key, Escape or `cancel()`, `dragstop` is sent during the removal and may have a number that you have refused: take the position from your own data. A block that is removed while the pointer still drags it sends no `dragstop`. The same is true for `resizestop`.
+If the block is removed before your application has answered to an arrow key, Escape or `cancel()`, `dragstop` is sent during the removal and may have a number that you have refused. The same can happen if your code starts a gesture of the pointer before that answer, as a test can do. So save the number that your application has accepted, from your own data, not the one from the event. A block that is removed while the pointer still drags it sends no `dragstop`. The same is true for `resizestop`.
 
 ```html
 <VueDragResize @dragstop="(rect) => save(rect)" />
@@ -379,13 +416,15 @@ If the block is removed before your application has answered to an arrow key, Es
 
 `(rect, event)`. The resize is over or was cancelled.
 
+If a side is `'auto'` and the text has wrapped in the same frame as the release, `rect` still has the old size of that side. When you need the exact one, read it from the page after the update: `await nextTick()`, and then `offsetHeight` of the block.
+
 ```html
 <VueDragResize @resizestop="(rect) => save(rect)" />
 ```
 
 #### `update:x`, `update:y`
 
-`(value: number)`. New values for `v-model`, in whole pixels. Only for the sides that have changed.
+`(value: number)`. New values for `v-model`, in whole pixels. Only for the sides that have changed. A listener next to `:x` makes the block controlled: see [`v-model` and one-way props](#v-model-and-one-way-props).
 
 ```html
 <VueDragResize v-model:x="x" v-model:y="y" />
@@ -399,14 +438,20 @@ If the block is removed before your application has answered to an arrow key, Es
 <VueDragResize v-model:w="w" v-model:h="h" />
 ```
 
+With numbers only, `v-model:w` works with `ref(200)` as it is. With `'auto'` write the type:
+
 ```ts
 const w = ref<number | 'auto'>('auto');
 ```
 
-With numbers only, `v-model:w` works with `ref(200)` as it is. In TypeScript a listener of your own has to accept both types:
+In TypeScript a listener of your own has to accept both types. If the block never had `'auto'`, turn the value into a number. Do not do this with `'auto'`: `Number('auto')` is `NaN`.
 
 ```html
+<!-- const w = ref(200) -->
 <VueDragResize :w="w" @update:w="(value) => (w = Number(value))" />
+
+<!-- const w = ref<number | 'auto'>('auto') -->
+<VueDragResize :w="w" @update:w="(value) => (w = value)" />
 ```
 
 #### `update:isActive`
@@ -423,20 +468,24 @@ Available through a template ref. In most cases `v-model` is enough.
 
 ```html
 <VueDragResize ref="block" />
+<button type="button" @click="block?.moveTo(100, 40)">Move</button>
 ```
 
 ```ts
 const block = ref<InstanceType<typeof VueDragResize> | null>(null);
-block.value?.moveTo(100, 40);
 ```
+
+The ref is empty until the block is on the page. So call the methods in a listener or in `onMounted`, not right in `<script setup>`.
+
+`moveTo()` and `resizeTo()` do nothing during a gesture, not even `resizeTo()` during a drag. A prop is a fact about your data, so the block must take it at any moment. A method is a single command, and the user who holds the block is more important. To change the size during a drag, change `w` and `h`.
 
 #### `moveTo(x, y)`
 
-Moves the block. Respects `parentLimitation`. Sends `update:x` and `update:y`, no gesture events. Does nothing during a gesture.
+Moves the block. Respects `parentLimitation`. Sends `update:x` and `update:y` if they have changed, no gesture events.
 
 #### `resizeTo(w, h)`
 
-Resizes the block. Respects `parentLimitation`, but not `minw`, `minh`, `maxw`, `maxh`. Sends `update:w` and `update:h`, no gesture events. Does nothing during a gesture.
+Resizes the block. Respects `parentLimitation`, but not `minw`, `minh`, `maxw`, `maxh`. Sends `update:w` and `update:h` if they have changed, no gesture events. If the larger block does not fit where it is, it is moved inside the parent, and `update:x` or `update:y` is sent too.
 
 #### `cancel()`
 
@@ -450,6 +499,8 @@ The default slot is the content of the block. The slot has no props.
 <VueDragResize><img src="/photo.jpg" alt="" width="100%" /></VueDragResize>
 ```
 
+Browsers have a drag of their own for pictures and links. The block turns it off wherever the block itself can be dragged, so `draggable="false"` is not needed. In the places where a drag of the block does not start (`dragCancel`, outside `dragHandle`, a block with `:isDraggable="false"`), pictures and links behave as usual.
+
 ## CSS classes
 
 | Class | Element |
@@ -462,7 +513,8 @@ The default slot is the content of the block. The slot has no props.
 | `content-container`, `vdr-content` | The element with the size of the block; the slot is inside it |
 | `vdr-stick`, `vdr-handle` | A handle |
 | `vdr-stick-tl`, `vdr-handle-tl` | The top left handle; the same for `tm`, `tr`, `mr`, `br`, `bm`, `bl`, `ml` |
-| `not-resizable` | A handle of a block with `:isResizable="false"` |
+| `not-resizable` | A handle of a block with `:isResizable="false"`. It is in the HTML, but hidden |
+| `vdr-live` | The hidden text for screen readers in an active block |
 
 The names in pairs are the old one and the new one. Both stay.
 
@@ -476,13 +528,15 @@ In a `<style scoped>` the root of the block and your content are styled as usual
 
 ## CSS variables
 
+These variables are public:
+
 | Variable | Default | What it sets |
 | --- | --- | --- |
 | `--vdr-handle-size` | `8px` | Visible size of the handles. Reduced on a small block, like `stickSize` |
 | `--vdr-handle-bg` | `#fff` | Background of the handles |
 | `--vdr-handle-border` | `1px solid #6c6c6c` | Border of the handles |
 | `--vdr-outline` | `1px dashed #d6d6d6` | Outline of the active block |
-| `--vdr-css` | | Set it to `1` on `:root`, and the component does not add its styles. Everything is then up to you, including `position: absolute` |
+| `--vdr-css` | | Set it to `1` on `:root`, and the component does not add its styles. Everything is then up to you, including `position: absolute` and hiding the handles of an inactive block. Any value counts, even `0` |
 
 ```css
 .editor {
@@ -490,7 +544,7 @@ In a `<style scoped>` the root of the block and your content are styled as usual
 }
 ```
 
-The styles are added to the start of `<head>` when the first block appears. If `vue-drag-resize/style.css` is imported, nothing is added. Import it for server rendering and for pages whose Content Security Policy forbids inline `<style>`. Such a policy was not tested on a real site.
+The styles are added to the start of `<head>` when the first block appears, so your rule with the same specificity wins. If `vue-drag-resize/style.css` is imported, nothing is added. Import it for server rendering and for pages whose Content Security Policy forbids inline `<style>`. Such a policy was not tested on a real site.
 
 ## `useDragResize()`
 
@@ -528,7 +582,8 @@ A complete block with its own markup. Like the component, it needs a parent with
  * What the engine needs from the markup:
  * - the outer element is absolutely positioned and gets `ref="root"` and `rootAttrs`;
  * - the element with the size gets `ref="content"` and `contentAttrs`;
- * - every handle gets `handleAttrs(handle)` and is shown only while the block is active.
+ * - every handle gets `handleAttrs(handle)` and is shown only while the block is active;
+ * - nothing else may make the outer element larger: the handle is placed by its edges, so the caption is taken out of the flow.
  */
 import { reactive } from 'vue';
 import { useDragResize, type Handle } from 'vue-drag-resize';
@@ -586,6 +641,12 @@ const { root, content, rect, isActive, isDragging, rootAttrs, contentAttrs, hand
   height: 1px;
   overflow: hidden;
   clip-path: inset(50%);
+}
+figcaption {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  white-space: nowrap;
 }
 </style>
 ```

@@ -24,7 +24,8 @@ const widgets = ref<Widget[]>([
   { id: 2, title: 'Orders', x: 320, y: 0, w: 300, h: 160 },
   { id: 3, title: 'Errors', x: 0, y: 180, w: 620, h: 200 },
 ]);
-const activeId = ref<number | null>(null);
+/** The widget that was pressed last. It stays above the others. */
+const topId = ref<number | null>(null);
 let nextId = 4;
 
 function add() {
@@ -53,10 +54,10 @@ function remove(id: number) {
       :gridX="CELL"
       :gridY="CELL"
       :parentLimitation="true"
-      :z="widget.id === activeId ? 1 : 0"
+      :z="widget.id === topId ? 1 : 0"
       :ariaLabel="widget.title"
       contentClass="widget"
-      @activated="activeId = widget.id"
+      @activated="topId = widget.id"
     >
       <div class="inside">
         <strong>{{ widget.title }}</strong>
@@ -71,8 +72,8 @@ function remove(id: number) {
   position: relative;
   width: 640px;
   height: 400px;
-  /* The same step as `gridX` and `gridY`. */
-  background: #f6f7f9 radial-gradient(#c5ccd6 1px, transparent 1px) 0 0 / 20px 20px;
+  /* The same step as `gridX` and `gridY`. A dot is in the middle of its tile, so the tiles are moved by half a step. */
+  background: #f6f7f9 radial-gradient(#c5ccd6 1px, transparent 1px) -10px -10px / 20px 20px;
 }
 .widget {
   background: #fff;
@@ -88,7 +89,7 @@ function remove(id: number) {
 ```
 
 - `:key` is the id of the widget. With an index as the key, removing one widget moves the others.
-- The user moves and resizes by steps of the grid. The numbers that you set yourself should already be on the grid, because they are used as they are.
-- `z` lifts the active widget above the others.
+- The user moves and resizes by steps of the grid. If `gridX` does not fit into the width of the board a whole number of times, a block at the right edge stands at the edge, not on a line. The numbers that you set yourself should already be on the grid, because they are used as they are.
+- `z` keeps the widget that was pressed last above the others, also when it is not active any more.
 - Widgets may overlap. The library does not push neighbors away and does not arrange them.
 - To save the layout, save `widgets` in `@dragstop` and `@resizestop`.

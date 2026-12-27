@@ -1,11 +1,12 @@
 # vue-drag-resize
 
-> Vue 3 component for draggable and resizable blocks: mouse, touch and keyboard, TypeScript types included, no dependencies.
+> Vue 3 component for draggable and resizable blocks: mouse, touch and keyboard, TypeScript types included, no dependencies except Vue.
 
-- Vue 3.3+ → 3.x: `npm i vue-drag-resize@next`
+- Vue 3.3 or newer, below 4 → 3.x: `npm i vue-drag-resize@next`
 - Vue 2 → 1.x (1.5.4, frozen): `npm i vue-drag-resize@vue2`
 - Import: `import VueDragResize from 'vue-drag-resize'`. The styles are added by themselves; for server rendering also import `vue-drag-resize/style.css`.
 - The parent of the block needs `position: relative` and a size of its own.
+- A listener of `update:x` next to `:x` is the same as `v-model:x`: the block takes your value after every step. To save the position once, listen only to `dragstop`.
 
 <!-- rc -->
 3.0 is a release candidate; plain `npm i vue-drag-resize` still installs 1.5.4 for Vue 2.
@@ -15,7 +16,7 @@
 
 - [README](https://raw.githubusercontent.com/Bold-Friday/vue-drag-resize/main/README.md): choice of version, first example, tables of props and events, common questions
 - [Guide](https://raw.githubusercontent.com/Bold-Friday/vue-drag-resize/main/docs/guide.md): first block, parent, limits, grid, proportions, active state, touch
-- [API](https://raw.githubusercontent.com/Bold-Friday/vue-drag-resize/main/docs/api.md): every prop, event, method, slot, CSS class and CSS variable with its type and default value; `useDragResize()`
+- [API](https://raw.githubusercontent.com/Bold-Friday/vue-drag-resize/main/docs/api.md): every prop, event, method, slot, CSS class and public CSS variable; `v-model` and one-way props, changes from code during a gesture; `useDragResize()`
 - [Accessibility](https://raw.githubusercontent.com/Bold-Friday/vue-drag-resize/main/docs/accessibility.md): keys, screen readers, press areas, buttons as a replacement for dragging, what is not checked
 
 ## Recipes
@@ -26,6 +27,7 @@
 - [Signature on a document](https://raw.githubusercontent.com/Bold-Friday/vue-drag-resize/main/docs/recipes/signature-on-document.md): coordinates in PDF points
 - [Zoomable canvas](https://raw.githubusercontent.com/Bold-Friday/vue-drag-resize/main/docs/recipes/zoomable-canvas.md): a parent with `transform: scale()`
 - [Position from code, undo and saving](https://raw.githubusercontent.com/Bold-Friday/vue-drag-resize/main/docs/recipes/controlled-position.md): `v-model`, reset, undo, `localStorage`
+- [Action button outside the block](https://raw.githubusercontent.com/Bold-Friday/vue-drag-resize/main/docs/recipes/action-button-outside.md): a toolbar with a Delete button for the selected block
 - [Nuxt](https://raw.githubusercontent.com/Bold-Friday/vue-drag-resize/main/docs/recipes/nuxt.md): server rendering
 
 ## Moving to 3.x
@@ -36,6 +38,6 @@
 
 ## Optional
 
-- [All of the documentation in one file](https://raw.githubusercontent.com/Bold-Friday/vue-drag-resize/main/llms-full.txt)
+- [All of the documentation in one file](https://raw.githubusercontent.com/Bold-Friday/vue-drag-resize/main/llms-full.txt), with a list of contents at the start
 - [简体中文](https://raw.githubusercontent.com/Bold-Friday/vue-drag-resize/main/README.zh-CN.md): short page in Simplified Chinese
 - [Live demo](https://bold-friday.github.io/vue-drag-resize/): the props can be changed and the code copied

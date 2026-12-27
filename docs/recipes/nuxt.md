@@ -1,6 +1,6 @@
 # Nuxt
 
-`app/app.vue` or any page. `<ClientOnly>` is not needed.
+[Install the package](../guide.md#install) as usual. `app/app.vue` or any page. `<ClientOnly>` is not needed.
 
 <!-- example: nuxt.vue -->
 ```vue
@@ -29,4 +29,4 @@ const h = ref(120);
 - `w="auto"` and `h="auto"` get their size in the browser: there is nothing to measure on the server.
 - If the position is stored in `localStorage`, read it in `onMounted`, as in [the recipe about saving](controlled-position.md). Otherwise the HTML from the server and the page in the browser differ.
 
-Checked with Nuxt 4.7.1 and Vue 3.5.48: this page was type-checked, built with `nuxt generate` and opened in desktop Chrome. The block is in its place without JavaScript, the page starts without hydration warnings, and the block can be dragged. This check is in `scripts/check-pack.mjs`.
+Checked in December 2026 with Nuxt 4.7.1 and Vue 3.5.48: this page was type-checked, built with `nuxt generate` and opened in desktop Chrome. The block is in its place without JavaScript, the page starts without hydration warnings, and the block can be dragged. This check is in `scripts/check-pack.mjs`.

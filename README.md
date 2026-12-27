@@ -2,18 +2,18 @@ English | [简体中文](README.zh-CN.md)
 
 # vue-drag-resize
 
-Drag and resize any block in Vue 3. Mouse, touch and keyboard, written in TypeScript, no dependencies.
+Drag and resize any block in Vue 3. Mouse, touch and keyboard, written in TypeScript, no dependencies except Vue.
 
-[![npm version](https://img.shields.io/npm/v/vue-drag-resize/next)](https://www.npmjs.com/package/vue-drag-resize)
+[![npm version](https://img.shields.io/npm/v/vue-drag-resize)](https://www.npmjs.com/package/vue-drag-resize)
 [![downloads](https://img.shields.io/npm/dw/vue-drag-resize)](https://www.npmjs.com/package/vue-drag-resize)
 [![license](https://img.shields.io/npm/l/vue-drag-resize)](LICENSE)
 [![CI](https://github.com/Bold-Friday/vue-drag-resize/actions/workflows/ci.yml/badge.svg)](https://github.com/Bold-Friday/vue-drag-resize/actions/workflows/ci.yml)
 
 | Your project | Version | Install |
 | --- | --- | --- |
-| Vue 3.3+ | 3.x | `npm i vue-drag-resize@next` |
+| Vue 3.3 or newer, below 4 | 3.x | `npm i vue-drag-resize@next` |
 | Vue 2 | 1.5.4, frozen | `npm i vue-drag-resize@vue2` |
-| Already on 2.x | 3.x, the same prop and event names | `npm i vue-drag-resize@next`, then read [MIGRATION.md](MIGRATION.md) |
+| Already on 2.x | 3.x, the same prop and event names | Vue 3.3 or newer first, then `npm i vue-drag-resize@next`, then read [MIGRATION.md](MIGRATION.md) |
 
 ```bash
 npm i vue-drag-resize@next
@@ -77,7 +77,7 @@ All props are optional and can be changed at any time. Details and examples: [do
 | `isActive` | `boolean` | `false` | The block shows its handles and can be changed. `v-model:isActive` |
 | `preventActiveBehavior` | `boolean` | `false` | Clicks and focus do not change the active state, only `isActive` does |
 | `isDraggable` | `boolean` | `true` | The user can move the block |
-| `isResizable` | `boolean` | `true` | The user can resize the block |
+| `isResizable` | `boolean` | `true` | The user can resize the block. `false` hides the handles |
 | `axis` | `'x' \| 'y' \| 'both' \| 'none'` | `'both'` | Directions of dragging |
 | `parentLimitation` | `boolean` | `false` | Keeps the block inside the parent |
 | `parentW` | `number` | `0` | Width of the limits. `0`: measure the parent and follow it |
@@ -85,8 +85,8 @@ All props are optional and can be changed at any time. Details and examples: [do
 | `parentScaleX` | `number` | `1` | Horizontal `transform: scale()` of the parent |
 | `parentScaleY` | `number` | `1` | Vertical `transform: scale()` of the parent |
 | `snapToGrid` | `boolean` | `false` | Moves and resizes in steps |
-| `gridX` | `number` | `50` | Horizontal step. `0` turns the grid off along this axis |
-| `gridY` | `number` | `50` | Vertical step. `0` turns the grid off along this axis |
+| `gridX` | `number` | `50` | Horizontal step. `:gridX="0"` turns the grid off along this axis |
+| `gridY` | `number` | `50` | Vertical step. `:gridY="0"` turns the grid off along this axis |
 | `aspectRatio` | `boolean` | `false` | Keeps the proportions while the user resizes |
 | `sticks` | `Handle[]` | all eight | Which handles to show: `'tl'`, `'tm'`, `'tr'`, `'mr'`, `'br'`, `'bm'`, `'bl'`, `'ml'` |
 | `stickSize` | `number` | `8` | Visible size of the handles, pixels. Large ones are reduced on a small block |
@@ -95,7 +95,7 @@ All props are optional and can be changed at any time. Details and examples: [do
 | `dragThreshold` | `number` | `3` | How far the pointer moves before a press becomes a drag, pixels |
 | `keyboard` | `boolean` | `true` | Control from the keyboard |
 | `ariaLabel` | `string` | `undefined` | Name of the block for screen readers |
-| `ariaValueText` | `(rect) => string` | position and size | Text announced after a change from the keyboard |
+| `ariaValueText` | `(rect) => string` | position and size | Text for screen readers after a change from the keyboard |
 | `z` | `number \| 'auto'` | `'auto'` | `z-index` |
 | `contentClass` | `string` | `''` | Extra class for the root element |
 
@@ -103,21 +103,21 @@ The default slot is the content of the block.
 
 ## Events
 
-`rect` is `{ left, top, width, height }` in whole pixels. `event` is the browser event behind the change.
+`rect` is `{ left, top, width, height }` in whole pixels. `event` is the browser event behind the change. After the method `cancel()` the end event has none.
 
 | Event | Arguments | When |
 | --- | --- | --- |
-| `clicked` | `event` | The main button or a finger is pressed on the block |
-| `activated` | | The block became active |
-| `deactivated` | | The block is no longer active |
-| `dragstart` | `rect, event` | A drag begins; `rect` is the position before it |
+| `clicked` | `event` | The main button or a finger is pressed on the block, not on a handle. For an inactive block it comes after `activated` |
+| `activated` | | The block became active. On a press it comes before `clicked` |
+| `deactivated` | | The block is no longer active. After a press outside it comes before the `click` of a button there |
+| `dragstart` | `rect, event` | The first movement of a drag; `rect` is the position before it |
 | `dragging` | `rect, event` | The block is being moved |
-| `dragstop` | `rect, event` | The move is over or cancelled |
+| `dragstop` | `rect, event` | The move is over, cancelled, or the browser has taken the pointer away. After `pointercancel` the block stays where it is |
 | `resizestart` | `rect, event` | A resize begins; `rect` is the size before it |
 | `resizing` | `rect, event` | The block is being resized |
-| `resizestop` | `rect, event` | The resize is over or cancelled |
-| `update:x` | `number` | For `v-model:x` |
-| `update:y` | `number` | For `v-model:y` |
+| `resizestop` | `rect, event` | The same for a resize |
+| `update:x` | `number` | For `v-model:x`. A listener next to `:x` makes the block controlled: [what this means](docs/api.md#v-model-and-one-way-props) |
+| `update:y` | `number` | For `v-model:y`. The same |
 | `update:w` | `number \| 'auto'` | For `v-model:w`. `'auto'` only when a block that had this size returns to it |
 | `update:h` | `number \| 'auto'` | For `v-model:h`. The same |
 | `update:isActive` | `boolean` | For `v-model:isActive` |
@@ -126,19 +126,19 @@ A change of props from your code sends no gesture events. While the user holds t
 
 ## Methods
 
-Through a template ref: `moveTo(x, y)`, `resizeTo(w, h)` and `cancel()`, which stops the current gesture and puts the block back. In most cases `v-model` is enough. [More](docs/api.md#methods)
+Through a template ref: `moveTo(x, y)`, `resizeTo(w, h)` and `cancel()`, which stops the current gesture and returns what it has changed. `moveTo()` and `resizeTo()` do nothing while the user holds the block. In most cases `v-model` is enough. [More](docs/api.md#methods)
 
 ## Keyboard
 
 | Key | Action |
 | --- | --- |
-| Tab | To the block, then to the handles of the active block |
+| Tab | To the block, then to the fields, buttons and links inside it, then to its handles |
 | Arrows on the block | Move by 1 pixel or by one grid step |
-| Arrows on a handle | Resize by that handle |
+| Arrows on a handle | Resize by that handle. Enter and Space do nothing on it |
 | Shift + arrows | The same, 10 times further |
-| Escape | During a drag: cancel it. Otherwise: undo what was done from the keyboard since the block got focus or was last dragged |
+| Escape | During a drag or a resize with the pointer: cancel it. Otherwise: return everything that was changed from the keyboard since the block got focus, all steps at once |
 
-What is announced to screen readers and what is not covered: [docs/accessibility.md](docs/accessibility.md).
+What screen readers get and what is not checked: [docs/accessibility.md](docs/accessibility.md).
 
 ## Styles
 
@@ -151,7 +151,7 @@ What is announced to screen readers and what is not covered: [docs/accessibility
 }
 ```
 
-The component adds its styles to the start of `<head>`, so your rules win. The classes are listed in [docs/api.md](docs/api.md#css-classes).
+The component adds its styles to the start of `<head>`, so your rule with the same specificity wins. The classes are listed in [docs/api.md](docs/api.md#css-classes).
 
 ## Nuxt and other server rendering
 
@@ -320,13 +320,14 @@ The grid is for the user. Values from your code are used as they are.
 - [Signature on a document](docs/recipes/signature-on-document.md)
 - [Zoomable canvas](docs/recipes/zoomable-canvas.md)
 - [Position from code, undo and saving](docs/recipes/controlled-position.md)
+- [Action button outside the block](docs/recipes/action-button-outside.md)
 - [Nuxt](docs/recipes/nuxt.md)
 
 The code of every example is in [examples/](examples) and is run by the tests.
 
 ## Moving from 1.x or 2.x
 
-The props and events keep their names, types and default values. [MIGRATION.md](MIGRATION.md) lists what behaves differently, [CHANGELOG.md](CHANGELOG.md) lists what was fixed and added.
+The props and events keep their names. Two things differ in types and default values: the argument of `clicked` is a `PointerEvent`, and `dragHandle` and `dragCancel` are `undefined` by default, not `null`. [MIGRATION.md](MIGRATION.md) lists what behaves differently, [CHANGELOG.md](CHANGELOG.md) lists what was fixed and added.
 
 ## Contributing
 
