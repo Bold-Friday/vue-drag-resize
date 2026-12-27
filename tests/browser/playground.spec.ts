@@ -315,4 +315,47 @@ test.describe('touch', () => {
     expect(await boxIn(area(page, 'corners'), block)).toEqual([30, 40, 220, 130]);
     await expect(area(page, 'corner-checkbox')).toBeChecked();
   });
+
+  /** Fingers on a block that is not selected, no click, then a finger pulls the bottom right handle by 24 and 16 pixels. */
+  for (const [name, prevented, fingers] of [
+    ['two fingers', '', [[85, 60], [150, 60]]],
+    ['a finger while another one is already outside the block', '', [[150, 150], [85, 60]]],
+    ['a prevented touchstart', 'touchstart', [[85, 60]]],
+    ['a prevented touchend', 'touchend', [[85, 60]]],
+  ] as const) {
+    test(`a touch without a click gives the handles back at once: ${name}`, async ({ page }) => {
+      const parent = area(page, 'corners');
+      await parent.scrollIntoViewIfNeeded();
+      const block = parent.locator('.vdr');
+      const { x, y } = (await block.boundingBox())!;
+      await block.evaluate((el, prevented) => {
+        document.addEventListener('click', () => (document.title = 'clicked'), true);
+        if (prevented) el.addEventListener(prevented, (event) => event.preventDefault(), { passive: false, once: true });
+      }, prevented);
+      const client = await page.context().newCDPSession(page);
+      const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', points: (readonly [number, number])[]) =>
+        client.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([dx, dy], id) => ({ x: x + dx, y: y + dy, id })) });
+      for (let count = 1; count <= fingers.length; count++) await send('touchStart', fingers.slice(0, count));
+      await send('touchEnd', []);
+      await expect(block).toHaveClass(/vdr--active/);
+      await page.waitForTimeout(100); // less than the wait for a late click
+      await send('touchStart', [[199, 119]]);
+      for (let i = 1; i <= 4; i++) await send('touchMove', [[199 + 6 * i, 119 + 4 * i]]);
+      await send('touchEnd', []);
+      expect(await boxIn(parent, block)).toEqual([50, 40, 224, 136]);
+      expect(await page.title()).not.toBe('clicked');
+    });
+  }
+
+  test('a click made by code during the tap does not take the click of the finger', async ({ page }) => {
+    const button = area(page, 'corner-button');
+    await button.scrollIntoViewIfNeeded();
+    await button.evaluate((el) => {
+      const other = document.body.appendChild(document.createElement('button'));
+      el.addEventListener('pointerup', () => other.click());
+    });
+    const box = (await button.boundingBox())!;
+    await page.touchscreen.tap(box.x + 6, box.y + 6);
+    await expect(button).toHaveText('1');
+  });
 });

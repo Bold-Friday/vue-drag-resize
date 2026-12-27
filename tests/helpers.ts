@@ -31,6 +31,7 @@ export function pointer(target: EventTarget, type: string, x = 0, y = 0, init: I
     cancelable: true,
     composed: true,
     pointerId: 1,
+    isPrimary: true,
     pointerType: 'mouse',
     button: 0,
     buttons: type === 'pointerup' ? 0 : 1,

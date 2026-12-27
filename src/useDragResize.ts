@@ -233,18 +233,23 @@ function lockSelection(doc: Document): () => void {
 }
 
 /**
- * Swallows the click that the browser sends right after the pointer is released. Its target is inside the block, or around it
- * if the pointer was released outside. Any other click has nothing to do with the gesture.
+ * Whether the browser has sent this click for a press of the pointer on the block. The target is inside the block, or around it
+ * if the pointer was released outside. Any other click has nothing to do with the press.
  */
+function isClickOf(event: MouseEvent, block: Element, pointerId: number): boolean {
+  // Not from a pointer: `element.click()` in a listener, or the keyboard.
+  if (event.detail === 0) return false;
+  // Not every browser gives a click the number of its pointer.
+  const from = (event as PointerEvent).pointerId;
+  if (from > 0 && from !== pointerId) return false;
+  return event.composedPath().includes(block) || (event.target as Node).contains(block);
+}
+
+/** Swallows the click that the browser sends right after the pointer is released. */
 function swallowNextClick(block: Element, pointerId: number) {
   const doc = block.ownerDocument;
   const swallow = (event: MouseEvent) => {
-    // Not from a pointer: `element.click()` in a listener, or the keyboard.
-    if (event.detail === 0) return;
-    // Not every browser gives a click the number of its pointer.
-    const from = (event as PointerEvent).pointerId;
-    if (from > 0 && from !== pointerId) return;
-    if (!event.composedPath().includes(block) && !(event.target as Node).contains(block)) return;
+    if (!isClickOf(event, block, pointerId)) return;
     event.preventDefault();
     event.stopPropagation();
     doc.removeEventListener('click', swallow, true);
@@ -723,26 +728,33 @@ export function useDragResize(
   function letClickThrough({ pointerId, pointerType }: PointerEvent) {
     selecting?.abort();
     const press = new AbortController();
+    const tap = new AbortController();
     selecting = press;
     isSelecting.value = true;
-    const doc = root.value!.ownerDocument;
+    const block = root.value!;
+    const doc = block.ownerDocument;
     const end = () => {
       press.abort();
-      doc.removeEventListener('click', end, true);
+      tap.abort();
       if (selecting === press) isSelecting.value = false; // otherwise the block is removed, or this is already another press
     };
     const on = (type: 'pointerdown' | 'pointermove' | 'pointerup' | 'pointercancel', handler: (event: PointerEvent) => void) =>
       doc.addEventListener(type, (ev) => ev.pointerId === pointerId && handler(ev), { capture: true, signal: press.signal });
     on('pointerup', () => {
       press.abort();
-      doc.addEventListener('click', end, true);
+      doc.addEventListener('click', (ev) => isClickOf(ev, block, pointerId) && end(), { capture: true, signal: tap.signal });
       // The click of a mouse comes in the same task. After a drag there is nothing to wait for.
       setTimeout(end, pointerType === 'mouse' || gesture?.started ? 0 : TAP_CLICK_DELAY);
     });
     on('pointercancel', end);
-    // The release was lost, for example in a system menu.
-    on('pointerdown', end);
+    // Another finger: there will be no click. Or the same pointer: its release was lost, for example in a system menu.
+    doc.addEventListener('pointerdown', end, { capture: true, signal: press.signal });
     on('pointermove', (ev) => ev.pointerType === 'mouse' && ev.buttons === 0 && end());
+    // A touch that the page has prevented sends no click. This is known only after all its listeners.
+    for (const type of ['touchstart', 'touchend'] as const) {
+      const check = (ev: TouchEvent) => setTimeout(() => ev.defaultPrevented && end());
+      block.addEventListener(type, check, { capture: true, passive: true, signal: tap.signal });
+    }
   }
 
   function onPointerdown(event: PointerEvent) {
@@ -753,7 +765,8 @@ export function useDragResize(
     // While one pointer is down, this is another finger.
     if (event === handlePress || listeners) return;
     // Before the events: with `preventActiveBehavior` the owner may select the block in `clicked`.
-    if (!isActive.value) letClickThrough(event);
+    // Not for a second finger: it sends no click.
+    if (!isActive.value && event.isPrimary) letClickThrough(event);
     setActiveByUser(true);
     if (event.button !== 0 || isRemoved) return;
     emit('clicked', event);
