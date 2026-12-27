@@ -1,0 +1,56 @@
+# A tag `v*` puts the version into the npm queue. It is NOT published until a maintainer approves it with 2FA:
+# npmjs.com, the "Staged Packages" tab, or `npm stage approve <stage-id>`.
+#
+# - No npm token: the workflow is a trusted publisher (OIDC). npm adds the provenance statement by itself.
+# - The dist-tag comes only from `publishConfig.tag` in package.json. This workflow never moves `latest`.
+# - In its log npm may print "with tag latest": it prints the default, not the tag from `publishConfig`. The real tag is
+#   shown in "Staged Packages". Check it there before the approval.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+env:
+  # The version behind plain `npm i vue-drag-resize`. Change it on the day `latest` moves to 3.x.
+  EXPECTED_LATEST: '1.5.4'
+
+permissions:
+  id-token: write # required for trusted publishing
+  contents: read
+
+jobs:
+  stage:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          registry-url: 'https://registry.npmjs.org'
+          package-manager-cache: false # never use caching in release builds
+
+      # `npm stage publish` needs npm 11.15.0 or newer.
+      - run: npm install -g npm@^11.15.0
+
+      - name: The tag, the version and the dist-tag are right
+        run: |
+          test "$GITHUB_REF_NAME" = "v$(node -p "require('./package.json').version")"
+          test "$(node -p "require('./package.json').publishConfig.tag")" != latest
+
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run lint:pkg
+
+      - run: npm stage publish
+
+      - name: Plain install still gives ${{ env.EXPECTED_LATEST }}
+        env:
+          # Without the registry settings of setup-node: reading a public package needs no login.
+          NPM_CONFIG_USERCONFIG: /dev/null
+        run: |
+          npm view vue-drag-resize dist-tags
+          test "$(npm view vue-drag-resize dist-tags.latest)" = "$EXPECTED_LATEST"

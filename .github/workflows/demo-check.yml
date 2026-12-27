@@ -1,0 +1,21 @@
+# Once a day: is the demo open, and is it the demo and not another page at the same address? If not, the workflow fails,
+# and GitHub sends an email.
+name: Demo is alive
+
+on:
+  schedule:
+    - cron: '17 6 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+env:
+  DEMO_URL: https://bold-friday.github.io/vue-drag-resize/
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          curl --fail --silent --show-error --location --retry 3 --max-time 30 --output page.html "$DEMO_URL"
+          grep --quiet 'data-vdr-demo="ok"' page.html

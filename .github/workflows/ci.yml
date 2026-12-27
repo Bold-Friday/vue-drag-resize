@@ -1,0 +1,82 @@
+name: CI
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Node ${{ matrix.node }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [22, 24]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      # Builds the package first (`pretest`).
+      - run: npm test
+      - run: npm run lint:pkg
+      - run: npm run demo:build
+
+  oldest-vue:
+    name: Oldest supported Vue
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # The package is built with the current Vue, as it is for a release, and then runs with the oldest one.
+      - run: npm run build
+      - name: Install the lower bound from peerDependencies
+        run: |
+          VERSION=$(node -p "require('./package.json').peerDependencies.vue.replace('^', '')")
+          npm install --no-save --legacy-peer-deps "vue@$VERSION" "@vue/compiler-dom@$VERSION" "@vue/server-renderer@$VERSION"
+          test "$(node -p "require('vue').version")" = "$VERSION"
+      - run: npx vitest run
+
+  browser:
+    name: Gestures in Chrome
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # Uses the Chrome that is already on the machine.
+      - run: npm run test:browser
+
+  pack:
+    name: Install into new Vite and Nuxt projects
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run check:pack

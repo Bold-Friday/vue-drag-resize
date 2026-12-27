@@ -1,0 +1,22 @@
+name: Idea
+description: Something the component cannot do yet
+labels: [enhancement]
+body:
+  - type: textarea
+    id: task
+    attributes:
+      label: What are you making?
+      description: The task, not the solution. For example "the user puts photos on a page of an album".
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What is missing?
+      description: How it could look in the code, if you have an idea.
+    validations:
+      required: true
+  - type: textarea
+    id: now
+    attributes:
+      label: How do you do it now?

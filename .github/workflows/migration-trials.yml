@@ -1,0 +1,100 @@
+# Builds somebody else's open project with this version of the library. Only by hand.
+#
+# It runs code that we have not written. So: read-only permissions, no secrets, no caches, no saved login.
+# Ready values for the fields: docs/outreach/migration-trials.md
+name: Migration trial
+
+on:
+  workflow_dispatch:
+    inputs:
+      repository:
+        description: Address of the repository, https://github.com/owner/name
+        required: true
+        type: string
+      commit:
+        description: Full hash of the commit
+        required: true
+        type: string
+      directory:
+        description: Folder of the package.json that has vue-drag-resize
+        required: true
+        default: .
+        type: string
+      build:
+        description: Build command, runs in that folder
+        required: true
+        default: npm run build
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  trial:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      # Only through variables: a value put straight into a script could change the script.
+      REPOSITORY: ${{ inputs.repository }}
+      COMMIT: ${{ inputs.commit }}
+      DIRECTORY: ${{ inputs.directory }}
+      BUILD: ${{ inputs.build }}
+      COREPACK_ENABLE_DOWNLOAD_PROMPT: '0'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          path: library
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - name: Pack the library
+        working-directory: library
+        run: |
+          npm ci
+          npm run build
+          npm pack --pack-destination "$RUNNER_TEMP"
+          mv "$RUNNER_TEMP"/vue-drag-resize-*.tgz "$RUNNER_TEMP/vue-drag-resize.tgz"
+
+      - name: Get the project
+        run: |
+          case "$REPOSITORY" in https://github.com/*) ;; *) echo "Only https://github.com/ addresses"; exit 1 ;; esac
+          git init -q project
+          git -C project fetch -q --depth 1 "$REPOSITORY" "$COMMIT"
+          git -C project checkout -q FETCH_HEAD
+
+      - name: Replace the library
+        run: |
+          cd "project/$DIRECTORY"
+          node -e '
+            const fs = require("node:fs");
+            const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
+            const lists = [pkg.dependencies, pkg.devDependencies].filter((list) => list?.["vue-drag-resize"]);
+            if (!lists.length) throw new Error("vue-drag-resize is not in this package.json");
+            for (const list of lists) {
+              console.log("was", list["vue-drag-resize"]);
+              list["vue-drag-resize"] = `file:${process.env.RUNNER_TEMP}/vue-drag-resize.tgz`;
+            }
+            fs.writeFileSync("package.json", JSON.stringify(pkg, null, 2));
+          '
+          # The second line from "Coming from a fork or from `vue-drag-resize/src`" in MIGRATION.md.
+          git grep -l 'vue-drag-resize/src/' -- . | xargs -r perl -pi -e 's#(["\x27])vue-drag-resize/src/[^"\x27]*\1#$1vue-drag-resize$1#'
+          git diff
+
+      - name: Install
+        run: |
+          cd "project/$DIRECTORY"
+          # The lock file may be higher: in the root of a monorepo.
+          until [ -f package-lock.json ] || [ -f yarn.lock ] || [ -f pnpm-lock.yaml ] || [ "$PWD" = "$GITHUB_WORKSPACE/project" ]; do cd ..; done
+          if [ -f pnpm-lock.yaml ]; then corepack enable; pnpm install --ignore-scripts --no-frozen-lockfile
+          elif [ -f yarn.lock ]; then corepack enable; yarn install --ignore-scripts
+          elif [ -f package-lock.json ]; then npm install --ignore-scripts
+          else echo "No lock file"; exit 1; fi
+
+      - name: Build
+        run: |
+          cd "project/$DIRECTORY"
+          node -p '"vue-drag-resize " + JSON.parse(require("node:fs").readFileSync("node_modules/vue-drag-resize/package.json", "utf8")).version'
+          bash -c "$BUILD"

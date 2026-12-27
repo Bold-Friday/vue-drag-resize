@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Question
+    url: https://github.com/Bold-Friday/vue-drag-resize/discussions
+    about: How to do something, or what a prop means. Look into the documentation first, the answer may be there.
