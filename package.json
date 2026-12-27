@@ -38,7 +38,9 @@
   ],
   "scripts": {
     "dev": "vite playground",
-    "test": "vitest run"
+    "test": "vitest run",
+    "demo:dev": "vite demo",
+    "demo:build": "vite build demo"
   },
   "peerDependencies": {
     "vue": "^3.5.0"
