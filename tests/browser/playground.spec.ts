@@ -6,10 +6,12 @@ test.beforeEach(async ({ page }) => {
 
 const area = (page: Page, name: string) => page.locator(`[data-test=${name}]`);
 
-/** Left, top, width and height inside the area, in whole pixels. */
+/** Left, top, width and height inside the area, in whole pixels. Measured at once: the page may still be scrolling. */
 async function boxIn(parent: Locator, block: Locator) {
-  const [outer, inner] = [(await parent.boundingBox())!, (await block.boundingBox())!];
-  return [inner.x - outer.x, inner.y - outer.y, inner.width, inner.height].map(Math.round);
+  return block.evaluate((el, area) => {
+    const [outer, inner] = [area!.getBoundingClientRect(), el.getBoundingClientRect()];
+    return [inner.x - outer.x, inner.y - outer.y, inner.width, inner.height].map(Math.round);
+  }, await parent.elementHandle());
 }
 
 async function dragBy(page: Page, target: Locator, dx: number, dy: number, release = true) {
