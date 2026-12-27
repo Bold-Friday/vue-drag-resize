@@ -21,6 +21,13 @@ describe('generated files', () => {
     expect(read(file) === text).toBe(true);
   });
 
+  it('llms-full.txt starts with a list of contents, and the numbers of the lines are right', () => {
+    const lines = read('llms-full.txt').split('\n');
+    const contents = [...lines.join('\n').split('\n---\n')[0]!.matchAll(/^- Line (\d+), (\S+): /gm)];
+    expect(contents.map((item) => item[2])).toEqual((PAGES as string[]).filter((file) => file !== 'README.zh-CN.md'));
+    for (const [, line, file] of contents) expect(lines[Number(line) - 1]).toMatch(new RegExp(`^Source: .*/${file}$`));
+  });
+
   it.each(pages)('%s: every complete component comes from examples/', (_, text) => {
     const components = text.match(/```vue\n/g) ?? [];
     expect(text.match(/<!-- example: \S+\.vue -->\n```vue\n/g) ?? []).toHaveLength(components.length);
@@ -55,12 +62,13 @@ describe('props and events', () => {
   });
 
   it.each(pages)('%s: the short examples use only names that exist', (_, text) => {
-    const known = new Set([...Object.keys(props), ...emits, 'ref', 'key', 'class', 'style']);
+    // The last three are events of the browser: they reach the root element of the block.
+    const known = new Set([...Object.keys(props), ...emits, 'ref', 'key', 'class', 'style', 'pointerdown', 'keydown', 'focusin']);
     for (const [, tag] of text.matchAll(/<(?:VueDragResize|vue-drag-resize)\s((?:"[^"]*"|[^">])*)>/g)) {
       const names = tag!.replace(/"[^"]*"/g, '').match(/[^\s=/]+/g) ?? [];
       for (const name of names) {
         if (name === 'v-for' || name === 'v-else') continue;
-        expect(known).toContain(camelize(name.replace(/^(v-model:|:|@)/, '')));
+        expect(known).toContain(camelize(name.replace(/^(v-model:|:|@)/, '').replace(/\..*/, '')));
       }
     }
   });
