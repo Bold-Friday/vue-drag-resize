@@ -149,6 +149,7 @@ it('T05 and T08: a refused width from the keyboard, a cancelled drag to a positi
   const auto = mountBlock({ w: 'auto', isActive: true, 'onUpdate:w': () => {} });
   await flush();
   await key(auto.handle('mr'), 'ArrowRight');
+  await flush();
   expect(auto.sent('resizestop')).toEqual([[rectOf(0, 0, 120, 200), expect.any(KeyboardEvent)]]);
 
   const { el, props, vm, box, sent } = mountBlock({ x: 150 });
@@ -160,15 +161,18 @@ it('T05 and T08: a refused width from the keyboard, a cancelled drag to a positi
   expect([box()[0], props.x, sent('dragstop')[0]![0]]).toEqual([100, 100, rectOf(100, 0, 200, 200)]);
 });
 
-it('two arrow keys in a row: every step ends before the next one starts', () => {
+it('two arrow keys in a row: every step ends before the next one starts', async () => {
   const order: string[] = [];
   const names = ['dragstart', 'dragging', 'dragstop'];
   const listeners = names.map((name) => [`onD${name.slice(1)}`, () => order.push(name)]);
   const { el, wrapper } = mountBlock({ isActive: true, ...Object.fromEntries(listeners) });
   void key(el, 'ArrowRight');
   void key(el, 'ArrowRight');
-  wrapper.unmount();
+  await flush();
   expect(order).toEqual([...names, ...names]);
+  void key(el, 'ArrowRight');
+  wrapper.unmount();
+  expect(order).toEqual([...names, ...names, ...names]);
 });
 
 it('Escape after arrows along both axes returns each side to its value before the first step along it', async () => {

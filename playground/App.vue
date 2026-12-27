@@ -100,7 +100,7 @@ function setAll() {
     <section>
       <h2>auto size</h2>
       <div class="area" data-test="auto">
-        <VueDragResize :x="150" :y="20" w="auto" h="auto" :minw="20" :minh="10">Size of the content</VueDragResize>
+        <VueDragResize :x="150" :y="20" w="auto" h="auto" :minw="20" :minh="10" @resizestop="note('resizestop', $event)">Size of the content</VueDragResize>
       </div>
     </section>
 

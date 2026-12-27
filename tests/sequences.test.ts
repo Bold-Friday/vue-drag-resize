@@ -1,10 +1,11 @@
 /**
  * Random sequences of what a user, the page and the layout can do to one block. After every action the rules that must always
- * hold are checked. The seeds are fixed, so a failure repeats; the message has the seed and the whole sequence.
+ * hold are checked. The seeds are fixed, so a failure repeats; the message has the seed and the whole sequence. Results that are
+ * counted without the library are in sequences2.test.ts.
  */
 import { afterEach, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
-import { key, layout, mountBlock, pointer, pointerClick, resizeParent } from './helpers';
+import { key, layout, mountBlock, observers, pointer, pointerClick, resizeParent } from './helpers';
 
 type Rect = { left: number; top: number; width: number; height: number };
 type Side = 'x' | 'y' | 'w' | 'h';
@@ -24,27 +25,31 @@ function randomFrom(seed: number) {
   return { int, chance: (part: number) => next() < part, pick: <T>(list: readonly T[]) => list[int(0, list.length - 1)]! };
 }
 
-/** The three kinds of pages. */
+/** The kinds of pages. */
 const OWNERS = {
   'v-model that accepts everything': (value: number) => value,
   'v-model with a limit in the handler': (value: number, side: Side) => Math.min(value, { x: 220, y: 150, w: 180, h: 160 }[side]),
+  'v-model that rounds down to tens': (value: number) => Math.floor(value / 10) * 10,
   'plain props, saved when a gesture ends': null,
 };
 
 async function flush() {
-  for (let i = 0; i < 4; i++) await nextTick();
+  for (let i = 0; i < 8; i++) await nextTick();
 }
 
 async function run(accept: (typeof OWNERS)[keyof typeof OWNERS], seed: number) {
   const { int, chance, pick } = randomFrom(seed);
   const steps: string[] = [];
   const log: { name: string; rect: Rect }[] = [];
-  const signals: AbortSignal[] = [];
-  const listen = vi.spyOn(document, 'addEventListener').mockImplementation(function (this: Document, ...args) {
-    const signal = (args[2] as AddEventListenerOptions | undefined)?.signal;
-    if (signal) signals.push(signal);
-    return EventTarget.prototype.addEventListener.apply(this, args as Parameters<EventTarget['addEventListener']>);
-  });
+  const listen = vi.spyOn(document, 'addEventListener');
+  const unlisten = vi.spyOn(document, 'removeEventListener');
+  /** Types of the listeners that are still on the document. */
+  const listening = () =>
+    listen.mock.calls
+      .filter(([type, listener, options]) =>
+        !(options as AddEventListenerOptions).signal?.aborted
+        && !unlisten.mock.calls.some(([t, l]) => t === type && l === listener))
+      .map(([type]) => type);
 
   layout.parent = { w: 500, h: 400 };
   const initial: Record<string, unknown> = {
@@ -96,12 +101,14 @@ async function run(accept: (typeof OWNERS)[keyof typeof OWNERS], seed: number) {
   let at: [number, number] = [0, 0];
   let down = false;
   let isObserverLate = false;
+  let isPair = false;
   const target = () => (chance(0.5) ? el : handle(pick(['tl', 'tm', 'tr', 'mr', 'br', 'bm', 'bl', 'ml'])));
   /** The browser reports every movement before the release, so another place in the release itself means nothing. */
   const release = async (type: string) => {
     down = false;
     const before = box();
     pointer(document.body, type, at[0] + int(0, 5), at[1]);
+    if (isPair) return;
     await flush();
     if (!accept) return;
     check('a release does not move the block', box(), before);
@@ -162,15 +169,24 @@ async function run(accept: (typeof OWNERS)[keyof typeof OWNERS], seed: number) {
       steps.push(`  ${props.axis}`);
     }],
   ];
-  const act = async ([name, action]: (typeof actions)[number]) => {
-    steps.push(name);
+  /** Two actions together: the second one comes before Vue has updated the page. */
+  const act = async (...pair: (() => (typeof actions)[number])[]) => {
+    isPair = pair.length > 1;
     const report = isObserverLate;
     isObserverLate = false;
-    await action();
+    const wasSeen = log.length;
+    const done = pair.map((choose) => {
+      const [name, action] = choose();
+      steps.push(isPair ? `${name} (without a pause)` : name);
+      return action();
+    });
+    const isActing = /vdr--(dragging|resizing)/.test(el.className);
+    await Promise.all(done);
     await flush();
-    const stop = log.slice(seen).filter(({ name }) => name.endsWith('stop')).at(-1);
+    if (isActing || /vdr--(dragging|resizing)/.test(el.className)) check('a gesture has sent its start', log.length > 0, true);
+    const stop = log.slice(wasSeen).filter(({ name }) => name.endsWith('stop')).at(-1);
     const result = stop && Object.values(stop.rect);
-    if (result) check(`${stop.name} is what is on the screen`, result, screen(result));
+    if (result && !isPair) check(`${stop.name} is what is on the screen`, result, screen(result));
     seen = log.length;
     if (report) await resizeParent(layout.parent.w, layout.parent.h);
     await flush();
@@ -178,8 +194,12 @@ async function run(accept: (typeof OWNERS)[keyof typeof OWNERS], seed: number) {
   };
 
   const [press, move] = actions as [(typeof actions)[number], (typeof actions)[number]];
-  for (let i = int(4, 12); i > 0; i--) await act(chance(0.5) ? (down ? move : press) : pick(actions));
-  await act(['the last release', () => release('pointerup')]);
+  for (let i = int(4, 12); i > 0; i--) {
+    const next = () => (chance(0.5) ? (down ? move : press) : pick(actions));
+    if (chance(0.25)) await act(next, next);
+    else await act(next);
+  }
+  await act(() => ['the last release', () => release('pointerup')]);
 
   const names = log.map(({ name }) => name).join(' ');
   check('every start has its end', names.replace(/dragstart( dragging)* dragstop|resizestart( resizing)* resizestop/g, '').trim(), '');
@@ -187,16 +207,33 @@ async function run(accept: (typeof OWNERS)[keyof typeof OWNERS], seed: number) {
   check('no events without a new action', log.length, seen);
   check('selection of text', document.documentElement.style.getPropertyValue('user-select'), '');
   check('classes', /vdr--(dragging|resizing)/.test(el.className), false);
-  check('listeners of the document', signals.every((signal) => signal.aborted), true);
   const outside = document.body.appendChild(document.createElement('button'));
   check('a click outside', pointerClick(outside), true);
   outside.remove();
+  if (chance(0.5)) {
+    // Removed in the middle of a gesture, or right after a key.
+    pointer(el, 'pointerdown');
+    pointer(document.body, 'pointermove', 30, 30);
+  } else void key(el, 'ArrowRight');
   wrapper.unmount();
+  const sent = log.length;
+  pointer(document.body, 'pointermove', 60, 60);
+  pointer(document.body, 'pointerup', 60, 60);
+  await flush();
+  await new Promise((resolve) => setTimeout(resolve)); // the click after a drag is swallowed until the next task
+  check('no events after the removal', log.length, sent);
+  check('selection of text after the removal', document.documentElement.style.getPropertyValue('user-select'), '');
+  check('listeners of the document after the removal', listening(), []);
+  check('observers after the removal', observers.size, 0);
   listen.mockRestore();
+  unlisten.mockRestore();
+  return names.split(' ').filter((name) => name.endsWith('start')).length;
 }
 
 afterEach(() => vi.restoreAllMocks());
 
 it.each(Object.keys(OWNERS) as (keyof typeof OWNERS)[])('random sequences: %s', async (owner) => {
-  for (let seed = 1; seed <= ROUNDS; seed++) await run(OWNERS[owner], seed);
+  let gestures = 0;
+  for (let seed = 1; seed <= ROUNDS; seed++) gestures += await run(OWNERS[owner], seed);
+  expect(gestures, 'the sequences do have gestures').toBeGreaterThan(ROUNDS);
 });

@@ -298,12 +298,16 @@ Nothing is put off until the end of the gesture:
 - With `v-model` the value of your application wins after every step. If it has stored another number than the one from `update:x`, or has not stored it at all, the block takes the number of the application.
 - A cancel returns only the sides that the gesture owns: `x` and `y` after a drag, all four after a resize. A new `w` that your code has set during a drag stays.
 - New limits (`parentLimitation`, `parentW`, `parentH`, the size of the parent) apply at once.
+- The `axis` of a drag is chosen at its first movement, the one that passes `dragThreshold`. A later change of `axis` is for the next drag.
+- `isResizable`, `sticks` and `isActive` are checked at the first movement of a handle. If the handle is not allowed any more, the resize does not start.
 
 ## Events
 
 `rect` is a [`DragResizeRect`](#types): `{ left, top, width, height }` in whole pixels of the parent. `event` is the browser event behind the change: a `PointerEvent` or a `KeyboardEvent`. It is missing when the gesture was stopped by the method `cancel()`.
 
 A change of props from your code sends no events except `update:x`, `update:y`, `update:w` and `update:h`, and these only when `parentLimitation` has corrected your values. If the limits change during a gesture, the block is corrected at once and only the `update:` events are sent, without one more `dragging` or `resizing`. A new `isActive` sends `activated` or `deactivated`.
+
+`dragstop` and `resizestop` come at once after a release of the pointer. After an arrow key, Escape and `cancel()` they come a little later, when your application has answered to `update:x` and the others, so that `rect` has the numbers that it has accepted. For one block the end of a gesture always comes before the start of the next one. Between two blocks there is no such order: if an arrow key moves block A and the pointer is released on block B in the same tick, the end of B can come first. In a list, bind the listener with the key of the item: `@dragstop="(rect) => save(item.id, rect)"`.
 
 #### `clicked`
 
@@ -348,6 +352,8 @@ No arguments. The block is no longer active.
 #### `dragstop`
 
 `(rect, event)`. The move is over or was cancelled. `rect` is where the block is now: after a cancel `left` and `top` are from before the move.
+
+If the block is removed before your application has answered to an arrow key, Escape or `cancel()`, `dragstop` is sent during the removal and may have a number that you have refused: take the position from your own data. A block that is removed while the pointer still drags it sends no `dragstop`. The same is true for `resizestop`.
 
 ```html
 <VueDragResize @dragstop="(rect) => save(rect)" />
@@ -434,7 +440,7 @@ Resizes the block. Respects `parentLimitation`, but not `minw`, `minh`, `maxw`, 
 
 #### `cancel()`
 
-Stops the current gesture and returns what it has changed: the position after a drag, the position and the size after a resize. A size that was `'auto'` is `'auto'` again. Sends `dragstop` or `resizestop` on the next tick.
+Stops the current gesture and returns what it has changed: the position after a drag, the position and the size after a resize. A size that was `'auto'` is `'auto'` again. Sends `dragstop` or `resizestop` after your application has answered to the returned values, usually on the next tick.
 
 ## Slot
 

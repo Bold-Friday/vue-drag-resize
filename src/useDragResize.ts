@@ -304,6 +304,13 @@ export function useDragResize(
   const refused: Partial<Record<Side, number | 'auto'>> = {};
   /** The last size of the content while it was `auto`. */
   const measured = { w: 0, h: 0 };
+  /** Set from the moment something is sent until the owner has answered. */
+  let answer: Promise<void> | null = null;
+  /**
+   * The block is being removed from the page. Any listener can do this, or cancel the gesture. So after every `emit`, whatever
+   * still has to be done checks `isRemoved`, or `gesture`, which a removal clears too.
+   */
+  let isRemoved = false;
 
   let gesture: Gesture | null = null;
   let unlockSelection: (() => void) | null = null;
@@ -367,15 +374,22 @@ export function useDragResize(
     rect.value = next;
     let sent = false;
     for (const side of SIDES) {
-      if (rect.value !== next) break; // a listener has changed the block again
+      if (rect.value !== next || isRemoved) break; // a listener has changed the block again, or removed it
       const value = isAuto(side) ? 'auto' : Math.round(next[side]) + 0;
-      if (value === known[side] || (value !== 'auto' && next[side] === known[side]) || value === refused[side]) continue;
+      if (value === refused[side]) continue;
+      refused[side] = undefined; // the block has another number now: the old refusal says nothing about the next time
+      if (value === known[side] || next[side] === known[side]) continue;
       known[side] = value;
-      refused[side] = undefined;
       sent = true;
       (emit as (event: string, value: Size) => void)(`update:${side}`, value);
     }
-    if (sent) void nextTick(obeyOwner);
+    if (!sent) return;
+    const own: Promise<void> = nextTick(() => {
+      if (answer !== own) return; // something was sent after this, its answer is still on the way
+      answer = null;
+      obeyOwner();
+    });
+    answer = own;
   }
 
   /** Changes only the given sides. */
@@ -432,11 +446,11 @@ export function useDragResize(
   // --- Activity -------------------------------------------------------------------------------------------------------
 
   function setActive(value: boolean, byUser: boolean) {
-    if (isActive.value === value) return;
+    if (isActive.value === value || isRemoved) return;
     isActive.value = value;
     if (value) emit('activated');
     else emit('deactivated');
-    if (byUser) emit('update:isActive', value);
+    if (byUser && isActive.value === value && !isRemoved) emit('update:isActive', value);
   }
 
   function setActiveByUser(value: boolean) {
@@ -486,6 +500,7 @@ export function useDragResize(
 
   function begin(g: Gesture, event: GestureEvent) {
     sendStop?.();
+    if (gesture !== g) return; // cancelled by the listener of the previous end
     g.started = true;
     g.start = snapshot();
     if (g.kind === 'drag') isDragging.value = true;
@@ -523,8 +538,8 @@ export function useDragResize(
   let sendStop: (() => void) | null = null;
 
   /**
-   * The result is what is on the screen. A cancel and a step of the keyboard have just changed it: they wait one tick, so that
-   * the event does not carry a value that the owner refuses.
+   * The result is what is on the screen. A cancel and a step of the keyboard have just changed it: they wait for the owner, so
+   * that the event does not carry a value that the owner refuses, and for the page, so that an `auto` side has its new size.
    */
   function finish(event?: GestureEvent, afterAnswer = false) {
     const g = gesture;
@@ -538,15 +553,23 @@ export function useDragResize(
     };
     if (!afterAnswer) return send();
     sendStop = send;
-    void nextTick(() => {
-      obeyOwner(); // not yet done if a listener of `update:x` has cancelled the gesture
-      if (sendStop === send) send();
-    });
+    let shown = rect.value;
+    const wait = () => {
+      if (sendStop !== send) return; // sent by the next gesture or by the removal of the block
+      const isLate = (auto.w || auto.h) && rect.value !== shown; // the page does not have the last numbers yet
+      shown = rect.value;
+      if ((auto.w || auto.h) && !isLate && !answer) onLayoutChange();
+      if (sendStop !== send) return;
+      if (isLate || answer) void nextTick(wait);
+      else send();
+    };
+    void nextTick(wait);
   }
 
   function cancelGesture(event?: GestureEvent) {
-    if (gesture?.started) apply(gesture.sides, gesture.start);
-    finish(event, true);
+    const g = gesture;
+    if (g?.started) apply(g.sides, g.start);
+    if (gesture === g) finish(event, true); // a listener of `update:x` may have ended it
   }
 
   // --- Pointer --------------------------------------------------------------------------------------------------------
@@ -570,6 +593,10 @@ export function useDragResize(
   /** An inactive block becomes active on the press, unless this is turned off. */
   function canDrag(): boolean {
     return opt('isDraggable') && opt('axis') !== 'none' && (isActive.value || !opt('preventActiveBehavior'));
+  }
+
+  function canResize(handle: Handle): boolean {
+    return isActive.value && opt('isResizable') && (toValue(options).sticks ?? ALL_HANDLES).includes(handle);
   }
 
   function press(kind: Gesture['kind'], event: PointerEvent, handle?: Handle) {
@@ -610,6 +637,8 @@ export function useDragResize(
     const dx = x - g.pointer!.x;
     const dy = y - g.pointer!.y;
     if (dx === g.dx && dy === g.dy) return;
+    // The handle was taken away after the press.
+    if (!g.started && g.kind === 'resize' && !canResize(g.handle!)) return release();
     if (!g.started && g.kind === 'drag' && (Math.hypot(dx, dy) < opt('dragThreshold') || !canDrag())) return;
     g.dx = dx;
     g.dy = dy;
@@ -629,15 +658,15 @@ export function useDragResize(
     // While one pointer is down, this is another finger.
     if (event === handlePress || listeners) return;
     setActiveByUser(true);
-    if (event.button !== 0) return;
+    if (event.button !== 0 || isRemoved) return;
     emit('clicked', event);
-    if (canDrag() && isDragArea(path[0] as Element)) press('drag', event);
+    if (!isRemoved && !listeners && canDrag() && isDragArea(path[0] as Element)) press('drag', event);
   }
 
   function onHandlePointerdown(handle: Handle, event: PointerEvent) {
     if (event.button !== 0) return;
     handlePress = event;
-    if (isActive.value && opt('isResizable') && !listeners) press('resize', event, handle);
+    if (canResize(handle) && !listeners) press('resize', event, handle);
   }
 
   /** Otherwise the browser would start its own drag of an image or a link and take the pointer away. */
@@ -679,12 +708,24 @@ export function useDragResize(
 
   function onKeydown(event: KeyboardEvent, handle?: Handle) {
     // Keys pressed in a field, a button or another block inside this one belong to that element.
-    if (event.target !== event.currentTarget || !opt('keyboard') || !isActive.value || gesture) return;
+    if (event.target !== event.currentTarget) return;
     // Prevented: somebody has already used this key, for example Escape has just cancelled a gesture of the pointer.
     if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
+    pressKey(event, handle);
+  }
+
+  function pressKey(event: KeyboardEvent, handle?: Handle) {
+    if (!opt('keyboard') || !isActive.value || gesture || isRemoved) return;
+    /** A step starts from what the owner has accepted. Only code can send two keys before the answer to the first one. */
+    const isTooEarly = () => {
+      if (!sendStop) return false;
+      event.preventDefault();
+      void nextTick(() => pressKey(event, handle));
+      return true;
+    };
 
     if (event.key === 'Escape') {
-      if (!escapeTo) return;
+      if (!escapeTo || isTooEarly()) return;
       const { sides, start } = escapeTo;
       step(createGesture({ kind: sides.includes('w') ? 'resize' : 'drag', sides, dx: 0, dy: 0 }), start, event);
       escapeTo = null;
@@ -698,13 +739,15 @@ export function useDragResize(
     if (!arrow) return;
     const direction = arrow[0] ? 'x' : 'y';
     if (handle) {
-      if (!opt('isResizable') || (direction === 'x' ? sideX(handle) : sideY(handle)) === 0) return;
+      if (!canResize(handle) || (direction === 'x' ? sideX(handle) : sideY(handle)) === 0) return;
     } else if (!opt('isDraggable') || (opt('axis') !== 'both' && opt('axis') !== direction)) {
       return;
     }
+    if (isTooEarly()) return;
     const distance = (grid()[direction] || 1) * (event.shiftKey ? 10 : 1);
     event.preventDefault(); // even at the edge the page must not scroll
     onLayoutChange(); // the observer may be late
+    if (gesture || isRemoved) return; // by a listener of `update:x`
     const [dx, dy] = [arrow[0] * distance, arrow[1] * distance];
     const sides = handle ? SIDES : MOVED[direction];
     const g = createGesture({ kind: handle ? 'resize' : 'drag', handle, sides, dx, dy, direction });
@@ -804,10 +847,11 @@ export function useDragResize(
       clearTimeout(announceTimer);
     };
     onLayoutChange();
-    if (isActive.value) emit('activated');
+    if (isActive.value && !isRemoved) emit('activated');
   });
 
   onBeforeUnmount(() => {
+    isRemoved = true;
     release();
     sendStop?.();
     listeners?.abort();

@@ -96,6 +96,18 @@ test('keyboard: Tab, arrows, resizing on a handle, Escape, announcement', async 
   await expect(area(page, 'model')).toHaveText('20 20 200 100');
 });
 
+test('the end event of a key has the height of the text after it has wrapped', async ({ page }) => {
+  const block = area(page, 'auto').locator('.vdr');
+  await block.click();
+  const before = await boxIn(area(page, 'auto'), block);
+  await block.locator('.vdr-stick-mr').focus();
+  await page.keyboard.press('Shift+ArrowLeft');
+  await expect(area(page, 'log')).toContainText('resizestop');
+  const after = await boxIn(area(page, 'auto'), block);
+  expect(after[3]).toBeGreaterThan(before[3]!);
+  await expect(area(page, 'log')).toHaveText(new RegExp(`^resizestop ${after.join(' ')}`));
+});
+
 test('Escape in the middle of a drag returns the block', async ({ page }) => {
   await dragBy(page, area(page, 'basic').locator('.vdr'), 70, 30, false);
   await expect(area(page, 'model')).toHaveText('90 50 200 100');

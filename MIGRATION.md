@@ -100,7 +100,7 @@ If you wrote your own `declare module 'vue-drag-resize'`, delete it: it hides th
 - A drag starts after the pointer has moved by 3 pixels. A plain click sends only `clicked`, no `dragging` and no `dragstop`. Set `:dragThreshold="0"` to start at once.
 - A press on a handle without a movement sends nothing.
 - `dragging` is not sent once more right before `dragstop`. The release does not move the block: the result is what is on the screen.
-- After `cancel()`, Escape and an arrow key `dragstop` or `resizestop` comes on the next tick of Vue, with the values that your page has accepted.
+- After `cancel()`, Escape and an arrow key `dragstop` or `resizestop` comes after the answer of your page, usually on the next tick of Vue, with the values that the page has accepted.
 - A change of `axis` during a drag works from the next drag.
 - After a real drag the browser's `click` on the block is swallowed, so a button inside it does not fire. Clicks on the rest of the page are not touched.
 - A press on `input`, `textarea`, `select`, `option` or `contenteditable` does not start a drag. Buttons and links can still be dragged by.

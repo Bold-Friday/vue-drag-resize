@@ -1,10 +1,10 @@
 /**
- * Дополнение к sequences.test.ts. Здесь точный результат считаем независимо от библиотеки.
- * Каждый номер запускает все семейства. Для одного зерна можно поставить одинаковые FIRST и LAST.
+ * Random sequences with a result that is counted here, without the library. sequences.test.ts checks only that the screen, the
+ * model and the events agree with each other: if all of them were wrong in the same way, it would not notice.
  */
 import { expect, it } from 'vitest';
 import { nextTick } from 'vue';
-import { layout, mountBlock, pointer, resizeContent } from './helpers';
+import { layout, models, mountBlock, pointer, resizeContent } from './helpers';
 import type { DragResizeRect } from '../src';
 
 const FIRST = 1, LAST = 24;
@@ -17,7 +17,7 @@ function source(seed: number) {
 }
 
 async function flush() {
-  for (let n = 0; n < 5; n++) await nextTick();
+  for (let n = 0; n < 15; n++) await nextTick();
 }
 
 function arrow(el: HTMLElement, key: string, shiftKey = false) {
@@ -28,7 +28,7 @@ type RecordStep = (step: string, actual: unknown, expected: unknown) => void;
 type Sequence = (pick: ReturnType<typeof source>, record: RecordStep) => Promise<void>;
 
 const groups: Record<string, Sequence> = {
-  'A — ограничение и серия клавиш в одном такте': async (pick, record) => {
+  'a limit in the handler, a series of keys with and without pauses': async (pick, record) => {
     const limit = 10 + pick(50);
     let x = limit - pick(4);
     const seen: number[] = [], expected: number[] = [];
@@ -43,15 +43,15 @@ const groups: Record<string, Sequence> = {
         x = Math.min(limit, x + dx);
         expected.push(x);
         if (pause) await flush();
-        record('dx=' + dx + (pause ? ' + такт' : ''), seen.every(value => value <= limit), true);
+        record('dx=' + dx + (pause ? ' + a tick' : ''), seen.every(value => value <= limit), true);
       }
       await flush();
-      record('все dragstop по порядку', seen, expected);
-      record('модель и экран', [b.props.x, b.box()[0]], [x, x]);
+      record('every dragstop, in order', seen, expected);
+      record('the model and the screen', [b.props.x, b.box()[0]], [x, x]);
     } finally { b.wrapper.unmount(); }
   },
 
-  'B — отказ от размера, расширение и повторное сужение': async (pick, record) => {
+  'a refused size, a larger parent, a smaller parent again': async (pick, record) => {
     const width = 410 + pick(150);
     const small = width - 30 - pick(90);
     const b = mountBlock({ w: width, parentLimitation: true, parentW: width + 10, axis: 'y' });
@@ -61,24 +61,24 @@ const groups: Record<string, Sequence> = {
       await flush();
       b.props.parentW = small;
       await flush();
-      record('отказ', [b.props.w, b.box()[2]], [width, small]);
+      record('refused', [b.props.w, b.box()[2]], [width, small]);
       for (let n = pick(4); n > 0; n--) {
         b.vm.moveTo(0, pick(60));
         await flush();
       }
-      record('нет повтора при движении', b.sent('update:w'), [[small]]);
+      record('not sent again by a move', b.sent('update:w'), [[small]]);
       b.props.parentW = width + pick(80);
       await flush();
-      record('расширение', b.box()[2], width);
+      record('larger parent', b.box()[2], width);
       accept = true;
       const last = small - pick(2);
       b.props.parentW = last;
       await flush();
-      record('повторное сужение', [b.props.w, b.box()[2]], [last, last]);
+      record('smaller parent again', [b.props.w, b.box()[2]], [last, last]);
     } finally { b.wrapper.unmount(); }
   },
 
-  'C — выбор оси на пороге, две шкалы, внешнее поле и отмена': async (pick, record) => {
+  'the axis chosen at the threshold, two scales, a value from code, a cancel': async (pick, record) => {
     const axis = pick(2) ? 'x' : 'y';
     const x = 30 + pick(40), y = 20 + pick(30);
     const sx = [0.5, 1, 2][pick(3)]!, sy = [0.5, 1, 2][pick(3)]!;
@@ -88,26 +88,75 @@ const groups: Record<string, Sequence> = {
       pointer(b.el, 'pointermove', 1, 2);
       b.props.axis = axis;
       await flush();
-      record('до порога', b.box().slice(0, 2), [x, y]);
+      record('before the threshold', b.box().slice(0, 2), [x, y]);
       const tx = 10 + 2 * pick(9), ty = -16 - 2 * pick(6);
       pointer(b.el, 'pointermove', tx, ty);
       await flush();
-      record('первое движение ' + axis, b.box().slice(0, 2), [x + (axis === 'x' ? tx / sx : 0), y + (axis === 'y' ? ty / sy : 0)]);
+      record('first movement ' + axis, b.box().slice(0, 2), [x + (axis === 'x' ? tx / sx : 0), y + (axis === 'y' ? ty / sy : 0)]);
       const external = 70 + pick(30);
       b.props[axis === 'x' ? 'y' : 'x'] = external;
       b.props.axis = axis === 'x' ? 'y' : 'x';
       await flush();
       pointer(b.el, 'pointermove', 2 * tx, 2 * ty);
       await flush();
-      record('ось зафиксирована', b.box().slice(0, 2), axis === 'x' ? [x + 2 * tx / sx, external] : [external, y + 2 * ty / sy]);
+      record('the axis stays', b.box().slice(0, 2), axis === 'x' ? [x + 2 * tx / sx, external] : [external, y + 2 * ty / sy]);
       b.vm.cancel();
       pointer(b.el, 'pointerup');
       await flush();
-      record('отмена', b.box().slice(0, 2), axis === 'x' ? [x, external] : [external, y]);
+      record('cancelled', b.box().slice(0, 2), axis === 'x' ? [x, external] : [external, y]);
     } finally { b.wrapper.unmount(); }
   },
 
-  'D — два блока, независимые события в одном такте': async (pick, record) => {
+  'no limits: the start and the shift, the opposite edge stays, Escape brings everything back': async (pick, record) => {
+    const start = { x: 200 + pick(200), y: 200 + pick(200), w: 200 + pick(100), h: 200 + pick(100) };
+    const sx = [0.5, 1, 2][pick(3)]!, sy = [0.5, 1, 2][pick(3)]!;
+    const b = mountBlock({ ...start, isActive: true, parentScaleX: sx, parentScaleY: sy });
+    models(b.props, 'x', 'y', 'w', 'h');
+    const numbers = (r: typeof start) => [r.x, r.y, r.w, r.h];
+    try {
+      await flush();
+      let { x, y, w, h } = start;
+      for (let n = 0; n < 3; n++) {
+        const handle = [null, 'tl', 'tm', 'tr', 'mr', 'br', 'bm', 'bl', 'ml'][pick(9)]!;
+        // Even numbers, so that every scale gives whole pixels.
+        const moves = [0, 1, 2].slice(0, 1 + pick(3)).map(() => [2 * (pick(21) - 10), 2 * (pick(21) - 10)] as const);
+        const [mx, my] = moves.at(-1)!;
+        const dx = mx / sx, dy = my / sy;
+        const isMoved = moves.some(([a, c]) => (handle ? a || c : Math.hypot(a, c) >= 3));
+        const next = !handle ? { x: x + dx, y: y + dy, w, h } : {
+          x: handle.includes('l') ? x + dx : x,
+          y: handle.startsWith('t') ? y + dy : y,
+          w: handle.includes('l') ? w - dx : handle.endsWith('r') ? w + dx : w,
+          h: handle.startsWith('t') ? h - dy : handle.startsWith('b') ? h + dy : h,
+        };
+        const isCancelled = pick(4) === 0;
+        const stops = b.sent(handle ? 'resizestop' : 'dragstop').length;
+        pointer(handle ? b.handle(handle) : b.el, 'pointerdown');
+        for (const move of moves) pointer(document.body, 'pointermove', ...move);
+        if (isCancelled) document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+        pointer(document.body, 'pointerup', mx, my);
+        await flush();
+        if (isMoved && !isCancelled) ({ x, y, w, h } = next);
+        const expected = numbers({ x, y, w, h });
+        const step = `${handle ?? 'body'} ${JSON.stringify(moves)}${isCancelled ? ' Escape' : ''}`;
+        record(step, [b.box(), numbers(b.props as typeof start)], [expected, expected]);
+        const ends = b.sent(handle ? 'resizestop' : 'dragstop').slice(stops).map(([r]) => Object.values(r as DragResizeRect));
+        record('its end event', ends, isMoved ? [expected] : []);
+      }
+      const first = [x, y, w, h];
+      const on = pick(2) ? b.el : b.handle('br');
+      for (let n = 0; n < 4; n++) {
+        arrow(on, ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'][pick(4)]!, !!pick(2));
+        if (pick(2)) await flush();
+      }
+      await flush();
+      arrow(on, 'Escape');
+      await flush();
+      record('Escape after the keys', [b.box(), numbers(b.props as typeof start)], [first, first]);
+    } finally { b.wrapper.unmount(); }
+  },
+
+  'two blocks in one tick': async (pick, record) => {
     const log: string[] = [];
     const make = (id: string) => mountBlock({ isActive: true,
       onDragstart: () => log.push(id + '+'), onDragstop: (r: DragResizeRect) => log.push(id + r.left) });
@@ -120,13 +169,13 @@ const groups: Record<string, Sequence> = {
       pointer(b.el, 'pointermove', dx);
       if (cancel) b.vm.cancel();
       pointer(b.el, 'pointerup', dx);
-      record('до такта', [...log], cancel ? ['A+', 'B+'] : ['A+', 'B+', 'B' + dx]);
+      record('before the tick', [...log], cancel ? ['A+', 'B+'] : ['A+', 'B+', 'B' + dx]);
       await flush();
-      record('после такта', log, cancel ? ['A+', 'B+', 'A1', 'B0'] : ['A+', 'B+', 'B' + dx, 'A1']);
+      record('after the tick', log, cancel ? ['A+', 'B+', 'A1', 'B0'] : ['A+', 'B+', 'B' + dx, 'A1']);
     } finally { a.wrapper.unmount(); b.wrapper.unmount(); }
   },
 
-  'E — автоматическая высота при переносе текста и изменении ширины': async (pick, record) => {
+  'the automatic height of a text that wraps': async (pick, record) => {
     const width = 110 + pick(60), line = 16 + pick(8);
     const b = mountBlock({ w: width, h: 'auto', isActive: true, parentLimitation: true });
     const content = b.el.querySelector<HTMLElement>('.vdr-content')!;
@@ -141,13 +190,13 @@ const groups: Record<string, Sequence> = {
         arrow(mr, shrink ? 'ArrowLeft' : 'ArrowRight', !!pick(2));
         await flush();
         const end = b.sent('resizestop').at(-1)?.[0] as DragResizeRect;
-        record('ширина ' + content.style.width, [end?.height, b.sent('resizestop').length], [content.offsetHeight, n + 1]);
+        record('width ' + content.style.width, [end?.height, b.sent('resizestop').length], [content.offsetHeight, n + 1]);
         await resizeContent(width, content.offsetHeight);
       }
     } finally { b.wrapper.unmount(); }
   },
 
-  'F — фиксированная ширина и округление X приложением у правого края': async (pick, record) => {
+  'a fixed width and a rounded x at the right edge': async (pick, record) => {
     const x = 10 * (1 + pick(15));
     const gap = pick(15);
     const w = 500 - gap - x;
@@ -158,8 +207,8 @@ const groups: Record<string, Sequence> = {
       arrow(b.handle('ml'), 'ArrowRight', true);
       await flush();
       const left = gap < 10 ? x : x + 10;
-      record('координата и ширина, зазор ' + gap, [b.props.x, b.props.w, ...b.box()], [left, w, left, 0, w, 200]);
-      record('принятый итог', b.sent('resizestop').map(([r]) => r), [{ left, top: 0, width: w, height: 200 }]);
+      record('position and size, gap ' + gap, [b.props.x, b.props.w, ...b.box()], [left, w, left, 0, w, 200]);
+      record('the accepted result', b.sent('resizestop').map(([r]) => r), [{ left, top: 0, width: w, height: 200 }]);
     } finally { b.wrapper.unmount(); }
   },
 };
@@ -178,6 +227,6 @@ for (const [name, run] of Object.entries(groups)) {
         if (!example) example = JSON.stringify({ seed, steps, actual, expected });
       });
     }
-    expect(failed, 'Зёрна ' + failed.join(', ') + '. Пример ' + example).toEqual([]);
+    expect(failed, 'Seeds ' + failed.join(', ') + '. Example ' + example).toEqual([]);
   });
 }
