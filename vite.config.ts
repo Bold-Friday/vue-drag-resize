@@ -10,6 +10,8 @@ const styleFile: Plugin = {
   name: 'style-file',
   generateBundle() {
     this.emitFile({ type: 'asset', fileName: 'style.css', source: readFileSync(path('src/style.css'), 'utf8') });
+    // TypeScript 6 reports `import 'vue-drag-resize/style.css'` as an error if the file has no types.
+    this.emitFile({ type: 'asset', fileName: 'style.d.ts', source: 'export {};\n' });
   },
 };
 

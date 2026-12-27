@@ -1,3 +1,5 @@
+import type { AllowedComponentProps, ComponentCustomProps, ComponentPublicInstance, VNodeProps } from 'vue';
+
 /**
  * A resize handle. First letter: `t` top, `m` middle, `b` bottom. Second letter: `l` left, `m` middle, `r` right.
  *
@@ -317,4 +319,29 @@ export interface DragResizeMethods {
    * @example block.value.cancel()
    */
   cancel(): void;
+}
+
+/** The events as listeners: `onDragging`, `onUpdate:x` and so on. */
+type Listeners = {
+  [K in keyof DragResizeEmits as `on${Capitalize<K>}`]?: (...args: DragResizeEmits[K]) => void;
+};
+
+/**
+ * Type of the component. Written by hand, because the generated one fits only the minor version of Vue it was built with.
+ */
+export interface VueDragResizeComponent {
+  new (...args: any[]): ComponentPublicInstance<
+    DragResizeProps & Listeners,
+    DragResizeMethods,
+    {},
+    {},
+    {},
+    {},
+    VNodeProps & AllowedComponentProps & ComponentCustomProps
+  > & {
+    $slots: {
+      /** Content of the block. */
+      default?(): unknown;
+    };
+  };
 }

@@ -39,7 +39,10 @@
         "default": "./dist/index.cjs"
       }
     },
-    "./style.css": "./dist/style.css",
+    "./style.css": {
+      "types": "./dist/style.d.ts",
+      "default": "./dist/style.css"
+    },
     "./package.json": "./package.json"
   },
   "main": "./dist/index.cjs",
@@ -60,10 +63,10 @@
     "pretest": "npm run build",
     "test": "vitest run",
     "test:browser": "playwright test",
-    "lint:pkg": "publint --strict && attw --pack ."
+    "lint:pkg": "publint --strict && attw --pack . --exclude-entrypoints style.css"
   },
   "peerDependencies": {
-    "vue": "^3.5.0"
+    "vue": "^3.3.0"
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "^0.18.6",
