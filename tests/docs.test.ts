@@ -81,7 +81,7 @@ const slug = (title: string) =>
     .trim()
     .replace(/\s/g, '-');
 
-it.each([...pages, ...['CONTRIBUTING.md', 'MAINTAINING.md', 'SECURITY.md', 'CHANGELOG.md'].map((file): [string, string] => [file, read(file)])])(
+it.each([...pages, ...['AGENTS.md', 'CONTRIBUTING.md', 'MAINTAINING.md', 'SECURITY.md', 'CHANGELOG.md'].map((file): [string, string] => [file, read(file)])])(
   '%s: links to files and headings are not broken',
   (file, text) => {
     for (const [, path, anchor] of text.matchAll(/\]\((?!https?:)([^)#]*)(?:#([^)]*))?\)/g)) {

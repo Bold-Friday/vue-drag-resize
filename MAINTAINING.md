@@ -92,7 +92,7 @@ The README on GitHub, the demo and the answers in issues change only after the r
 
 ## Switch day
 
-The day when `latest` moves to 3.x. The install command with `@next` is in `README.md`, `docs/README.zh-CN.md`, `MIGRATION.md`, `docs/guide.md`, `llms.txt`, `examples/script-tag.html`, `demo/src/App.vue`, `demo/index.html` and in the generated `llms-full.txt` and `demo/public/llms*.txt`. The notes about the release candidate stand between `<!-- rc -->` and `<!-- /rc -->`.
+The day when `latest` moves to 3.x. The install command with `@next` is in `README.md`, `docs/README.zh-CN.md`, `MIGRATION.md`, `docs/guide.md`, `llms.txt`, `examples/script-tag.html`, `context7.json`, `demo/src/App.vue`, `demo/index.html` and in the generated `llms-full.txt` and `demo/public/llms*.txt`. The notes about the release candidate stand between `<!-- rc -->` and `<!-- /rc -->`.
 
 The order: prepare 3.0.0 in a separate branch, release it from there under `next`, check a clean install of `vue-drag-resize@3.0.0`, move `latest`, and only then merge the branch into `main` and update the demo. Until `latest` moves, plain `npm i vue-drag-resize` gives 1.x, so `main` must keep the old command.
 

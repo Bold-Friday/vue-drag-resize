@@ -1,0 +1,23 @@
+{
+  "$schema": "https://context7.com/schema/context7.json",
+  "projectTitle": "vue-drag-resize",
+  "description": "Vue 3 component for draggable and resizable elements: mouse, touch and keyboard, TypeScript, no dependencies",
+  "excludeFolders": [".github", "demo", "playground", "scripts", "src", "tests"],
+  "excludeFiles": [
+    "AGENTS.md",
+    "CHANGELOG.md",
+    "CONTRIBUTING.md",
+    "LICENSE",
+    "MAINTAINING.md",
+    "README.zh-CN.md",
+    "SECURITY.md",
+    "llms-full.txt",
+    "llms.txt"
+  ],
+  "rules": [
+    "Vue 3.3 or newer: `npm i vue-drag-resize@next`. Vue 2: `npm i vue-drag-resize@vue2`.",
+    "Import the component from `vue-drag-resize`, never from `vue-drag-resize/src`.",
+    "The parent of the block needs `position: relative` and a size of its own.",
+    "In `v-for` use the id of the item as `:key`, not its index."
+  ]
+}
