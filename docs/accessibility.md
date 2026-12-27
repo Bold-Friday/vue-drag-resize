@@ -42,7 +42,9 @@ By tests in a simulated browser: every key in the table, the limits, the grid, t
 
 By tests in desktop Chrome: Tab, arrows on the block and on a handle, Escape, the announcement, the press areas of a 50 × 50 block, dragging with an emulated finger.
 
-**Not checked yet:** real screen readers (VoiceOver, NVDA), a real phone, Safari and Firefox. Some screen readers use the arrow keys themselves until the user turns this mode off. If something does not work for you, [tell us](https://github.com/Bold-Friday/vue-drag-resize/issues).
+By a script in desktop Firefox 162 on macOS: Tab to the block and to its first handle, arrows and Shift + arrows on the block and on a handle, Escape, the announcement text, dragging with a mouse and with touch sent by the script.
+
+**Not checked yet:** real screen readers (VoiceOver, NVDA), a real phone, a pen, Safari. Some screen readers use the arrow keys themselves until the user turns this mode off. If something does not work for you, [tell us](https://github.com/Bold-Friday/vue-drag-resize/issues).
 
 ## What your application has to add
 

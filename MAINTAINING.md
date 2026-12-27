@@ -24,10 +24,11 @@ npm test
 npm run lint:pkg
 npm run test:browser
 npm run demo:build && node demo/check.mjs
+node scripts/check-browser.mjs firefox
 npm run check:pack
 ```
 
-`npm test` builds the package first. `test:browser` runs the gestures in the Chrome that is installed on the computer. `check:pack` installs the packed library into new Vite and Nuxt projects and needs about 1 GB on the disk while it runs.
+`npm test` builds the package first. `test:browser` runs the gestures in the Chrome that is installed on the computer, `check-browser.mjs` in the installed Firefox. `check:pack` installs the packed library into new Vite and Nuxt projects and needs about 1 GB on the disk while it runs.
 
 After any change in the documentation or in `examples/` run `npm run docs:llms`: it puts the examples into the pages and builds `llms-full.txt`. If you forget, `npm test` fails.
 
@@ -115,10 +116,21 @@ It uses `nuxt generate`. A running server after `nuxt build` is not checked. `no
 
 `npm run test:browser` and `node demo/check.mjs` run in desktop Chrome. Touch there is emulated.
 
+`node scripts/check-browser.mjs firefox` builds the playground and checks it in the installed Firefox, without a window and with a temporary profile. It needs no packages except those of the project. The input comes from the automation of the browser (WebDriver BiDi), not from the system. Checked on 27 December 2026 in Firefox 162 on macOS:
+
+- dragging by text, a button, a link and a picture; the exact distance; pointer capture; resizing by two handles;
+- text is not selected during a drag, and is selected in a field and outside of `dragHandle`; `user-select` of the page comes back;
+- the click after a drag does not reach the page, also when the button is released outside the block. It is a `PointerEvent` with `detail` 1 and `pointerId` 0, and its target is the block, not the button inside it;
+- Tab, arrows, Shift with arrows, arrows on a handle, Escape after the arrows and in the middle of a drag;
+- a drag and a tap with touch from the automation. It says nothing about scrolling and long presses.
+
+`node scripts/check-browser.mjs safari` is made for the same checks, except touch, but **has never got further than opening Safari**: a person must first turn on "Allow remote automation" in Safari, Settings, Developer. Until then it stops with "You must enable 'Allow remote automation'". `safari-preview` does the same in Safari Technology Preview, if no other program is controlling it at that moment. A window opens for the time of the check. The first run may need changes in the script itself.
+
 Nobody has checked yet, and only a person can:
 
 - Safari on an iPhone and Chrome on Android: scrolling, a long press, the area of 44 pixels, a tap on a checkbox and a link inside a block;
-- Safari and Firefox on a computer: pointer capture, the click after a drag, text selection;
+- Safari on a computer: pointer capture, the click after a drag, text selection;
+- Firefox on Windows, Linux and Android, and Firefox with a real mouse;
 - screen readers: VoiceOver, NVDA. NVDA may keep the arrow keys for itself in its reading mode;
 - a pen;
 - a site with a strict Content Security Policy;
@@ -132,7 +144,7 @@ When you have checked something, change this list and [docs/accessibility.md](do
 - On a block smaller than 16 pixels (in the coordinates of the parent) the handles overlap: they do not get smaller than 8 pixels, so that the handles of a block without a size do not disappear.
 - With a `v-model` that stores the number later (a debounce) the block jumps back to the old value after every step of a gesture: on the next tick the value of the owner wins. [MIGRATION.md](MIGRATION.md) says to store the value in the handler.
 - If an application binds `update:x`, never stores the number, and its `x` is outside the parent, the corrected number is sent again after each gesture that has moved the block along `x`. There is no loop of events, and there is a test.
-- The click after a drag is recognized by `detail` greater than zero and by `pointerId` when the click has one. Chrome sends it so. Safari and Firefox are not checked: if their `detail` is 0, the click after a drag passes.
+- The click after a drag is recognized by `detail` greater than zero and by `pointerId` when the click has one. Chrome and Firefox send it so. Safari is not checked: if its `detail` is 0, the click after a drag passes.
 - While the finger or the button of a cancelled gesture is still down, a second press on the same block is not taken.
 - A corner handle takes 12 pixels inside the block. If a selection of text ends there, Chrome drops it. A padding inside the block helps.
 - `useDragResize()` is not in the file for the `<script>` tag: the global `VueDragResize` is only the component.
