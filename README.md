@@ -19,6 +19,8 @@ Drag and resize any block in Vue 3. Mouse, touch and keyboard, written in TypeSc
 npm i vue-drag-resize@next
 ```
 
+Install 3.x from npm. Installing it straight from Git is not supported: the repository does not contain the built files.
+
 <!-- rc -->
 3.0 is a release candidate; plain `npm i vue-drag-resize` still installs 1.5.4 for Vue 2.
 

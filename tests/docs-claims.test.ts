@@ -3,7 +3,7 @@ import { mount } from '@vue/test-utils';
 import { expect, it } from 'vitest';
 import { defineComponent, h, nextTick, ref } from 'vue';
 import { VueDragResize } from '../src';
-import { drag, key, models, mountBlock, pointer } from './helpers';
+import { drag, key, models, mountBlock, pointer, resizeContent, resizeParent } from './helpers';
 
 it('api.md: writing the same number once more does not return the block, moveTo() does', async () => {
   const { props, vm, box } = mountBlock({ x: 10, y: 10 });
@@ -131,6 +131,38 @@ it('api.md: a cancel by code has no browser event in the end event', async () =>
   await nextTick();
   await nextTick();
   expect(sent('dragstop')[0]![1]).toBeUndefined();
+});
+
+it('api.md: an auto block moved by its content stays there until the parent changes or a new position comes', async () => {
+  const { props, box, el } = mountBlock({ x: 10, y: 340, w: 200, h: 'auto', parentLimitation: true });
+  const top = () => parseFloat(el.style.top);
+  await resizeContent(200, 40);
+  expect(top()).toBe(340);
+  await resizeContent(200, 100);
+  expect(top()).toBe(300);
+  await resizeContent(200, 40);
+  expect(top()).toBe(300);
+  await resizeParent(500, 390);
+  expect(top()).toBe(340);
+  await resizeContent(200, 100);
+  await resizeContent(200, 40);
+  expect(top()).toBe(290);
+  props.y = 320;
+  await nextTick();
+  expect(top()).toBe(320);
+  expect(box()[0]).toBe(10);
+});
+
+it('api.md: a gesture that code starts before the answer to a key: the end event may have a refused number', async () => {
+  const { el, sent, box } = mountBlock({ x: 100, isActive: true, 'onUpdate:x': () => {} });
+  el.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
+  pointer(el, 'pointerdown', 0, 0);
+  pointer(el, 'pointermove', 0, 20);
+  expect((sent('dragstop')[0]![0] as { left: number }).left).toBe(101);
+  pointer(el, 'pointerup', 0, 20);
+  await nextTick();
+  await nextTick();
+  expect(box()[0]).toBe(100);
 });
 
 it('accessibility.md: one Escape returns every step of the visit, also those on a handle, and sends one end of a resize', async () => {

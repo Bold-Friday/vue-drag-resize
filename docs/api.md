@@ -47,6 +47,8 @@ All props are optional and react to changes at any time, also [during a gesture]
 <VueDragResize :w="300" h="auto">Any text</VueDragResize>
 ```
 
+With `parentLimitation` a block with `'auto'` moves inside the parent when its content grows. It stays there when the content gets shorter again. It returns when the size of the parent changes, or goes where your code puts it with a new `x` or `y`.
+
 Content that does not fit into the parent goes on outside the block. To scroll it instead:
 
 ```css
@@ -273,7 +275,7 @@ Content that does not fit into the parent goes on outside the block. To scroll i
 
 #### `ariaValueText`
 
-`(rect: DragResizeRect) => string`. By default the text is "x 120, y 40, width 200, height 100". The text for screen readers after a change from the keyboard.
+`(rect: DragResizeRect) => string`. By default the text is "x 120, y 40, width 200, height 100". Text of the announcement for screen readers. It is updated after a change from the keyboard.
 
 ```html
 <VueDragResize :ariaValueText="(rect) => `${rect.width} by ${rect.height} pixels`" />
@@ -367,7 +369,7 @@ No arguments. The block became active. Also sent when a block with `isActive` ap
 No arguments. The block is no longer active. After a press outside this event comes before the `click` of the pressed button. So do not clear the selection here if a button outside has to work with the selected block: see [the recipe](recipes/action-button-outside.md).
 
 ```html
-<VueDragResize @deactivated="closeMenu(item.id)" />
+<VueDragResize @deactivated="isTextEdited = false" />
 ```
 
 #### `dragstart`

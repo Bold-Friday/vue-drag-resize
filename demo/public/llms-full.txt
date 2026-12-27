@@ -3,18 +3,18 @@
 Every page starts with a line "Source:". Links lead to the same pages on GitHub; what they lead to is also in this file.
 
 - Line 21, README.md: vue-drag-resize. Example; What the component needs; Props; Events; Methods; Keyboard; Styles; Nuxt and other server rendering; Without a build step; Your own markup: `useDragResize()`; Questions; Recipes; Moving from 1.x or 2.x; Contributing; License
-- Line 352, docs/guide.md: Guide. Install; The first block; The parent; Limits; Grid; Proportions; Size of the content; Active block; What is inside the block; Touch; Next
-- Line 484, docs/api.md: API. Props; Events; Methods; Slot; CSS classes; CSS variables; `useDragResize()`; Types
-- Line 1154, docs/accessibility.md: Accessibility. Keyboard; Screen readers; Size of the press area; What is checked; What your application has to add
-- Line 1254, docs/recipes/action-button-outside.md: Action button outside the block
-- Line 1322, docs/recipes/controlled-position.md: Position from code, undo and saving
-- Line 1403, docs/recipes/dashboard-widgets-on-grid.md: Dashboard widgets on a grid
-- Line 1502, docs/recipes/image-crop-box.md: Image crop box
-- Line 1593, docs/recipes/nuxt.md: Nuxt
-- Line 1629, docs/recipes/signature-on-document.md: Signature on a document
-- Line 1704, docs/recipes/window-with-title-bar.md: Window with a title bar
-- Line 1791, docs/recipes/zoomable-canvas.md: Zoomable canvas
-- Line 1862, MIGRATION.md: Migration to 3.0. From 1.x (Vue 2); From 2.x (Vue 3); Coming from a fork or from `vue-drag-resize/src`; What behaves differently
+- Line 354, docs/guide.md: Guide. Install; The first block; The parent; Limits; Grid; Proportions; Size of the content; Active block; What is inside the block; Touch; Next
+- Line 486, docs/api.md: API. Props; Events; Methods; Slot; CSS classes; CSS variables; `useDragResize()`; Types
+- Line 1158, docs/accessibility.md: Accessibility. Keyboard; Screen readers; Size of the press area; What is checked; What your application has to add
+- Line 1258, docs/recipes/action-button-outside.md: Action button outside the block
+- Line 1326, docs/recipes/controlled-position.md: Position from code, undo and saving
+- Line 1407, docs/recipes/dashboard-widgets-on-grid.md: Dashboard widgets on a grid
+- Line 1506, docs/recipes/image-crop-box.md: Image crop box
+- Line 1597, docs/recipes/nuxt.md: Nuxt
+- Line 1633, docs/recipes/signature-on-document.md: Signature on a document
+- Line 1708, docs/recipes/window-with-title-bar.md: Window with a title bar
+- Line 1795, docs/recipes/zoomable-canvas.md: Zoomable canvas
+- Line 1866, MIGRATION.md: Migration to 3.0. From 1.x (Vue 2); From 2.x (Vue 3); Coming from a fork or from `vue-drag-resize/src`; What behaves differently
 
 ---
 
@@ -33,6 +33,8 @@ Drag and resize any block in Vue 3. Mouse, touch and keyboard, written in TypeSc
 ```bash
 npm i vue-drag-resize@next
 ```
+
+Install 3.x from npm. Installing it straight from Git is not supported: the repository does not contain the built files.
 
 3.0 is a release candidate; plain `npm i vue-drag-resize` still installs 1.5.4 for Vue 2.
 
@@ -532,6 +534,8 @@ All props are optional and react to changes at any time, also [during a gesture]
 <VueDragResize :w="300" h="auto">Any text</VueDragResize>
 ```
 
+With `parentLimitation` a block with `'auto'` moves inside the parent when its content grows. It stays there when the content gets shorter again. It returns when the size of the parent changes, or goes where your code puts it with a new `x` or `y`.
+
 Content that does not fit into the parent goes on outside the block. To scroll it instead:
 
 ```css
@@ -758,7 +762,7 @@ Content that does not fit into the parent goes on outside the block. To scroll i
 
 #### `ariaValueText`
 
-`(rect: DragResizeRect) => string`. By default the text is "x 120, y 40, width 200, height 100". The text for screen readers after a change from the keyboard.
+`(rect: DragResizeRect) => string`. By default the text is "x 120, y 40, width 200, height 100". Text of the announcement for screen readers. It is updated after a change from the keyboard.
 
 ```html
 <VueDragResize :ariaValueText="(rect) => `${rect.width} by ${rect.height} pixels`" />
@@ -850,7 +854,7 @@ No arguments. The block became active. Also sent when a block with `isActive` ap
 No arguments. The block is no longer active. After a press outside this event comes before the `click` of the pressed button. So do not clear the selection here if a button outside has to work with the selected block: see [the recipe](https://github.com/Bold-Friday/vue-drag-resize/blob/main/docs/recipes/action-button-outside.md).
 
 ```html
-<VueDragResize @deactivated="closeMenu(item.id)" />
+<VueDragResize @deactivated="isTextEdited = false" />
 ```
 
 #### `dragstart`
