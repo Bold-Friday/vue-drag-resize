@@ -29,6 +29,18 @@ export interface Block extends Settings {
   label: string;
 }
 
+/** What people read instead of the short names of the handles. */
+export const HANDLE_NAMES: Record<Handle, string> = {
+  tl: 'top left',
+  tm: 'top',
+  tr: 'top right',
+  mr: 'right',
+  br: 'bottom right',
+  bm: 'bottom',
+  bl: 'bottom left',
+  ml: 'left',
+};
+
 /** Default values of the library: a prop equal to its default does not get into the code. */
 export const DEFAULTS = {
   isDraggable: true,

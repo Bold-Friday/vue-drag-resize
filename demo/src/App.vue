@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import VueDragResize, { type DragResizeRect, type Handle } from 'vue-drag-resize';
-import { version, repository, author } from '../../package.json';
+import { version, repository } from '../../package.json';
 import logo from './bold-friday.svg?raw';
-import { createBlocks, DEFAULTS, type Block, type BlockId, type Settings } from './blocks';
+import { createBlocks, DEFAULTS, HANDLE_NAMES, type Block, type BlockId, type Settings } from './blocks';
 import CopyButton from './CopyButton.vue';
 import EditableText from './EditableText.vue';
 import KeyboardExample from './KeyboardExample.vue';
@@ -253,13 +253,13 @@ const recipes = Object.entries(
 
 const disc = slicedDisc();
 const line = soundLine();
-const authorName = author.replace(/\s*<.*/, '');
 </script>
 
 <template>
   <header class="top">
     <h1>vue-drag-resize</h1>
     <span class="mono">{{ version }}</span>
+    <p class="fine">A drag and resize component for Vue 3.3+.</p>
     <div class="install">
       <code>{{ INSTALL }}</code>
       <CopyButton :text="INSTALL" what="the install command" />
@@ -275,9 +275,9 @@ const authorName = author.replace(/\s*<.*/, '');
     <div class="workspace">
       <section class="stage" aria-label="Poster editor">
         <div class="toolbar">
-          <p>Drag, resize, or use arrow keys</p>
+          <p>Drag a block or pull a handle to resize it. You can also use the arrow keys.</p>
           <button type="button" :disabled="!history.length" @click="undo">Undo</button>
-          <button type="button" @click="resetAll">Reset</button>
+          <button type="button" @click="resetAll">Reset all</button>
         </div>
 
         <div class="viewport" :class="{ 'viewport--scroll': scale > 100 }" :style="{ '--scale': scale / 100 }">
@@ -318,14 +318,9 @@ const authorName = author.replace(/\s*<.*/, '');
                   <EditableText v-model="headline" aria-label="Headline text" />
                 </div>
 
-                <template v-else-if="block.id === 'date'">
-                  <div class="date">
-                    <p>Tue 9 March 2027<br />21:00, Hangar 14</p>
-                  </div>
-                  <span class="place mono" aria-hidden="true"
-                    >x {{ block.x }} y {{ block.y }} w {{ block.w }} h {{ block.h }}</span
-                  >
-                </template>
+                <div v-else-if="block.id === 'date'" class="date">
+                  <p>Tue 9 March 2027<br />21:00, Hangar 14</p>
+                </div>
 
                 <svg v-else-if="block.id === 'graphic'" class="graphic" viewBox="0 0 100 100" aria-hidden="true">
                   <path :d="disc" />
@@ -343,30 +338,23 @@ const authorName = author.replace(/\s*<.*/, '');
             </div>
           </div>
         </div>
-        <p class="fine">The event, the date and the place are made up. Click the words of the headline to
-          edit them, drag it by the empty space.</p>
+        <p v-if="selected" class="place mono">
+          {{ selected.label }} · x {{ selected.x }} y {{ selected.y }} w {{ selected.w }} h {{ selected.h }}
+        </p>
+        <p class="fine">
+          Select a block to change its <a href="#settings">settings</a> or view its <a href="#code">code</a>. Edit the
+          headline by selecting its text. Drag it by the empty space. The event is made up.
+        </p>
       </section>
 
-      <section class="simple" aria-labelledby="simple-title">
-        <h2 id="simple-title">The whole setup</h2>
-        <div class="simple__pair">
-          <div class="frame"><Minimal /></div>
-          <div class="code">
-            <CopyButton :text="minimalCode" what="the simplest example" />
-            <pre tabindex="0" aria-label="The simplest example"><code>{{ minimalCode.trim() }}</code></pre>
-          </div>
-        </div>
-        <p class="fine">Eight lines. The parent element needs <code>position: relative</code> and a size.</p>
-      </section>
-
-      <section v-if="selected" class="panel" aria-labelledby="panel-title">
+      <section v-if="selected" id="settings" class="panel" aria-labelledby="panel-title">
         <div class="panel__head">
-          <h2 id="panel-title">{{ selected.label }}</h2>
-          <button type="button" @click="resetBlock(selected)">Reset<span class="sr"> this block</span></button>
+          <h2 id="panel-title">Settings for {{ selected.label }}</h2>
+          <button type="button" @click="resetBlock(selected)">Reset block</button>
         </div>
 
         <fieldset :key="selected.id">
-          <legend>Place, <code>v-model</code></legend>
+          <legend>Position and size (px)</legend>
           <div class="numbers">
             <NumberField
               v-for="side in PLACE"
@@ -408,15 +396,15 @@ const authorName = author.replace(/\s*<.*/, '');
             </label>
           </fieldset>
           <fieldset>
-            <legend><code>sticks</code></legend>
+            <legend>Resize handles</legend>
             <div class="sticks">
               <template v-for="(handle, i) in FRAME" :key="i">
                 <input
                   v-if="handle"
                   type="checkbox"
                   :checked="selected.sticks.includes(handle)"
-                  :aria-label="handle"
-                  :title="handle"
+                  :aria-label="HANDLE_NAMES[handle]"
+                  :title="HANDLE_NAMES[handle]"
                   @change="toggleStick(selected, handle)"
                 />
                 <span v-else></span>
@@ -449,6 +437,18 @@ const authorName = author.replace(/\s*<.*/, '');
           </label>
         </fieldset>
       </section>
+
+      <section class="simple" aria-labelledby="simple-title">
+        <h2 id="simple-title">Minimal example</h2>
+        <div class="simple__pair">
+          <div class="frame"><Minimal /></div>
+          <div class="code">
+            <CopyButton :text="minimalCode" what="the simplest example" />
+            <pre tabindex="0" aria-label="The simplest example"><code>{{ minimalCode.trim() }}</code></pre>
+          </div>
+        </div>
+        <p class="fine">Eight lines. The parent element needs <code>position: relative</code> and a size.</p>
+      </section>
     </div>
 
     <div class="below">
@@ -478,7 +478,10 @@ const authorName = author.replace(/\s*<.*/, '');
           </thead>
           <tbody>
             <tr v-for="entry in log" :key="entry.key">
-              <td>{{ entry.type }}{{ entry.count > 1 ? ` ×${entry.count}` : '' }}</td>
+              <td>
+                {{ entry.type }}{{ entry.count > 1 ? ` ×${entry.count}` : '' }}
+                <span class="log__name">{{ entry.label }}</span>
+              </td>
               <td class="log__block">{{ entry.label }}</td>
               <td>{{ entry.rect?.left }}</td>
               <td>{{ entry.rect?.top }}</td>
@@ -487,7 +490,7 @@ const authorName = author.replace(/\s*<.*/, '');
             </tr>
           </tbody>
         </table>
-        <p v-if="!log.length" class="fine">Empty. Move something.</p>
+        <p v-if="!log.length" class="fine">Move or resize a block to see its events.</p>
       </section>
     </div>
 
@@ -543,7 +546,7 @@ const authorName = author.replace(/\s*<.*/, '');
     <a class="foot__logo" href="https://boldfriday.com" aria-label="Bold Friday" v-html="logo"></a>
     <div>
       <p>Maintained by <a href="https://boldfriday.com">Bold Friday</a></p>
-      <p>MIT license. Written by {{ authorName }}.</p>
+      <p>MIT license</p>
     </div>
     <nav aria-label="Links">
       <a :href="GITHUB">GitHub</a>

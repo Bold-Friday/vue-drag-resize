@@ -224,6 +224,13 @@ input[type='radio'] {
 .panel__head h2 {
   margin-right: auto;
 }
+.panel__head button {
+  flex: none;
+}
+/* Room for a name in two lines: the fields below must not jump when another block is selected. */
+.panel > .panel__head {
+  min-height: 46px;
+}
 
 /* Stage */
 .viewport {
@@ -251,6 +258,7 @@ input[type='radio'] {
   background-color: var(--bf-flare);
   color: var(--bf-bone);
 }
+.stage .place,
 .stage .fine {
   margin-top: 8px;
 }
@@ -270,6 +278,11 @@ input[type='radio'] {
   outline: 4px solid var(--bf-petrol);
   outline-offset: 5px;
   box-shadow: 0 0 0 5px var(--bf-bone);
+}
+.vdr .vdr-stick:focus-visible {
+  outline: 3px solid var(--bf-petrol);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--bf-bone);
 }
 .block .vdr-content > :first-child {
   width: 100%;
@@ -302,17 +315,6 @@ input[type='radio'] {
   font-weight: 700;
   line-height: 1.2;
   white-space: nowrap;
-}
-.place {
-  position: absolute;
-  top: 100%;
-  left: 0;
-  margin-top: 10px;
-  padding: 1px 8px;
-  background: var(--bf-petrol);
-  color: var(--bf-bone);
-  white-space: nowrap;
-  pointer-events: none;
 }
 .graphic {
   display: block;
@@ -542,6 +544,9 @@ legend + * {
 .log .fine {
   margin-top: 8px;
 }
+.log__name {
+  display: none;
+}
 
 /* Text sections */
 .text {
@@ -645,6 +650,13 @@ legend + * {
   }
 }
 @media (max-width: 640px) {
+  .top > p,
+  .toolbar p {
+    width: 100%;
+  }
+  .toolbar {
+    flex-wrap: wrap;
+  }
   .top nav {
     margin-left: 0;
   }
@@ -654,6 +666,8 @@ legend + * {
   }
   .install code {
     flex: 1;
+    padding: 0 10px;
+    white-space: nowrap;
   }
   .theme {
     margin-left: auto;
@@ -681,6 +695,12 @@ legend + * {
   }
   .log .log__block {
     display: none;
+  }
+  .log td {
+    padding-block: 4px;
+  }
+  .log__name {
+    display: block;
   }
   .foot {
     grid-template-columns: 1fr;

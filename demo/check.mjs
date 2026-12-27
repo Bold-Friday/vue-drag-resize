@@ -197,7 +197,7 @@ try {
     for (let i = 0; i < 2; i++) await click('[aria-label="Increase y"]');
     for (let i = 0; i < 2; i++) await click('[aria-label="Decrease w"]');
     assert.deepEqual(await box('date'), goal, 'step buttons');
-    assert.equal(await run(`document.querySelector('#panel-title').textContent`), 'Date', 'the panel keeps the selection');
+    assert.equal(await run(`document.querySelector('#panel-title').textContent`), 'Settings for Date', 'the panel keeps the selection');
     for (let i = 0; i < 7; i++) await click('.toolbar button:nth-of-type(1)');
     assert.deepEqual(await box('date'), start, 'Undo');
   });
@@ -334,8 +334,35 @@ try {
     await run('localStorage.clear()');
   });
 
+  await check('the fields stay in place when another block is selected', async () => {
+    const top = () => run(`document.querySelector('.panel fieldset').getBoundingClientRect().top + scrollY`);
+    const start = await top();
+    for (const block of ['headline', 'graphic', 'guests']) {
+      await run(`document.querySelector('.block--${block}').focus()`);
+      await settle();
+      assert.equal(await top(), start, block);
+    }
+    await shot('desktop-guest-list');
+  });
+
+  await check('a handle in focus has a ring of two studio colours in both themes', async () => {
+    for (const theme of ['light', 'dark']) {
+      await open({ theme });
+      await run(`document.querySelector('.block--date').focus()`);
+      await key('ArrowRight');
+      await run(`document.querySelector('.block--date .vdr-stick-mr').focus()`);
+      const ring = await run(`(() => {
+        const { outlineColor, outlineWidth, boxShadow } = getComputedStyle(document.activeElement);
+        return [outlineColor, outlineWidth, boxShadow];
+      })()`);
+      assert.deepEqual(ring, ['rgb(12, 59, 59)', '3px', 'rgb(245, 236, 227) 0px 0px 0px 2px']);
+      await shot(`handle-focus-${theme}`);
+    }
+  });
+
   await check('nothing sticks out at 360 pixels, and a finger drags a block', async () => {
     await open({ width: 360, height: 740, mobile: true });
+    await shot('phone');
     await shot('phone-full', true);
     assert.equal(await run('document.documentElement.scrollWidth'), 360);
     const start = await box('date');
@@ -347,6 +374,8 @@ try {
     await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     await settle();
     assert.deepEqual(await box('date'), [start[0] + 20, ...start.slice(1)]);
+    assert.match(await run(`document.querySelector('.stage .place').textContent`), new RegExp(`Date · x ${start[0] + 20} `));
+    await shot('phone-after-drag-full', true);
   });
 
   await check('turning the phone changes only the layout; Reset clears the rest', async () => {
