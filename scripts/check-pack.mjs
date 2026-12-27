@@ -1,12 +1,13 @@
 /**
  * `npm run check:pack`
  *
- * Installs the library the way people get it, from the archive that goes to npm, into two new projects in a temporary
- * folder: Vite and Nuxt. Each one is type-checked, built and opened in the installed Chrome.
+ * Installs the library the way people get it, from the archive that goes to npm, into three new projects in a temporary
+ * folder: Vite, Vite with the oldest supported Vue, and Nuxt. Each one is type-checked, built and opened in the installed
+ * Chrome.
  *
  * Then the same check runs with an archive that has no styles. It must fail: this proves that the check can see it.
  *
- * `node scripts/check-pack.mjs vite` checks only one of them. Everything is deleted at the end.
+ * `node scripts/check-pack.mjs vite` checks only one of them, `oldest-vue` and `nuxt` are the others. Everything is deleted at the end.
  */
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -18,7 +19,8 @@ import { preview } from 'vite';
 
 const root = join(import.meta.dirname, '..');
 const read = (file) => readFileSync(join(root, file), 'utf8');
-const { devDependencies: versions } = JSON.parse(read('package.json'));
+const { devDependencies: versions, peerDependencies } = JSON.parse(read('package.json'));
+const oldestVue = peerDependencies.vue.replace('^', '');
 const work = realpathSync(mkdtempSync(join(tmpdir(), 'vdr-pack-')));
 
 /** If the package had no types, `Props` would be `any`, and the line under the comment would not be an error. */
@@ -30,27 +32,49 @@ export const wrong: Props = { x: 'left' };
 `;
 const TYPES = { typescript: versions.typescript, 'vue-tsc': versions['vue-tsc'] };
 
+const VITE = {
+  dependencies: {
+    ...TYPES,
+    vue: '^3',
+    vite: versions.vite,
+    '@vitejs/plugin-vue': versions['@vitejs/plugin-vue'],
+    '@vue/tsconfig': versions['@vue/tsconfig'],
+  },
+  files: {
+    'index.html': '<!doctype html><div id="app"></div><script type="module" src="/src/main.ts"></script>',
+    'vite.config.ts': "import vue from '@vitejs/plugin-vue';\nexport default { plugins: [vue()] };\n",
+    'tsconfig.json': '{ "extends": "@vue/tsconfig/tsconfig.dom.json", "compilerOptions": { "types": ["vite/client"] }, "include": ["src"] }',
+    'src/main.ts': "import { createApp } from 'vue';\nimport App from './App.vue';\ncreateApp(App).mount('#app');\n",
+    'src/App.vue': read('examples/basic.vue'),
+    'src/type-check.ts': TYPE_CHECK,
+  },
+  typecheck: ['vue-tsc', '--noEmit'],
+  build: ['vite', 'build'],
+  output: 'dist',
+  box: [40, 40, 220, 120],
+};
+
+// `@vue/tsconfig` does not install next to Vue 3.3. These are its settings that matter here.
+const OLD_TSCONFIG = {
+  compilerOptions: {
+    target: 'ESNext',
+    module: 'ESNext',
+    moduleResolution: 'Bundler',
+    lib: ['ES2022', 'DOM', 'DOM.Iterable'],
+    types: ['vite/client'],
+    strict: true,
+    skipLibCheck: true,
+  },
+  include: ['src'],
+};
+const { '@vue/tsconfig': _, ...oldDependencies } = VITE.dependencies;
+
 const APPS = {
-  vite: {
-    dependencies: {
-      ...TYPES,
-      vue: '^3',
-      vite: versions.vite,
-      '@vitejs/plugin-vue': versions['@vitejs/plugin-vue'],
-      '@vue/tsconfig': versions['@vue/tsconfig'],
-    },
-    files: {
-      'index.html': '<!doctype html><div id="app"></div><script type="module" src="/src/main.ts"></script>',
-      'vite.config.ts': "import vue from '@vitejs/plugin-vue';\nexport default { plugins: [vue()] };\n",
-      'tsconfig.json': '{ "extends": "@vue/tsconfig/tsconfig.dom.json", "compilerOptions": { "types": ["vite/client"] }, "include": ["src"] }',
-      'src/main.ts': "import { createApp } from 'vue';\nimport App from './App.vue';\ncreateApp(App).mount('#app');\n",
-      'src/App.vue': read('examples/basic.vue'),
-      'src/type-check.ts': TYPE_CHECK,
-    },
-    typecheck: ['vue-tsc', '--noEmit'],
-    build: ['vite', 'build'],
-    output: 'dist',
-    box: [40, 40, 220, 120],
+  vite: VITE,
+  'oldest-vue': {
+    ...VITE,
+    dependencies: { ...oldDependencies, vue: oldestVue },
+    files: { ...VITE.files, 'tsconfig.json': JSON.stringify(OLD_TSCONFIG) },
   },
   nuxt: {
     dependencies: { ...TYPES, nuxt: '^4' },
@@ -168,7 +192,7 @@ async function checkApp(name, archive, brokenArchive) {
 
   install(archive);
   const installed = (pkg) => JSON.parse(readFileSync(join(folder, 'node_modules', pkg, 'package.json'), 'utf8')).version;
-  console.log(`  ${[name, 'vue', 'typescript', 'vue-drag-resize'].map((pkg) => `${pkg} ${installed(pkg)}`).join(', ')}`);
+  console.log(`  ${[app.build[0], 'vue', 'typescript', 'vue-tsc', 'vue-drag-resize'].map((pkg) => `${pkg} ${installed(pkg)}`).join(', ')}`);
   run(folder, 'npx', ...app.typecheck);
   run(folder, 'npx', ...app.build);
   await checkPage(folder, app);
