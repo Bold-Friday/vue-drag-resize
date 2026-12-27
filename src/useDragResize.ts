@@ -417,7 +417,7 @@ export function useDragResize(
     let sent = false;
     for (const side of SIDES) {
       if (rect.value !== next || isRemoved) break; // a listener has changed the block again, or removed it
-      if (isOutdated && ((side === 'x' && auto.w) || (side === 'y' && auto.h))) continue;
+      if (isOutdated && (side === 'x' || side === 'y')) continue; // both at once: an owner may save them as a pair
       const value = isAuto(side) ? 'auto' : Math.round(next[side]) + 0;
       if (value === refused[side]) continue;
       refused[side] = undefined; // the block has another number now: the old refusal says nothing about the next time
@@ -437,9 +437,10 @@ export function useDragResize(
 
   /** The same for a command from code. The content may change in the same update, so an `auto` side is measured after it. */
   function settleCommand() {
-    isOutdated = auto.w || auto.h;
+    // Without limits the size says nothing about the place.
+    isOutdated = opt('parentLimitation') && (auto.w || auto.h);
     settle();
-    if (isOutdated) measureLater();
+    if (auto.w || auto.h) measureLater();
   }
 
   function measureLater() {
@@ -494,7 +495,10 @@ export function useDragResize(
   watch(
     () => SIDES.map(sideProp),
     (now, before) => {
-      if (takeProps(SIDES.filter((_, i) => !Object.is(now[i], before[i])))) settleCommand();
+      const changed = SIDES.filter((_, i) => !Object.is(now[i], before[i]));
+      if (takeProps(changed)) settleCommand();
+      // Our own number saved in a plain prop. The content may show it, and the observer may miss the change, see `measureLater`.
+      else if ((auto.w || auto.h) && !changed.every(isControlled)) measureLater();
     },
   );
 

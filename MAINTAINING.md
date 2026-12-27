@@ -214,7 +214,8 @@ Values and `v-model`:
 - `minw`, `minh`, `maxw`, `maxh` and the grid limit the user, not the code. `moveTo()` and `resizeTo()` behave as a change of props and do nothing during a gesture.
 - A block that was moved because the parent got smaller returns when there is room again. Without it a window that opens with an animation from zero height would flatten its blocks.
 - An `auto` block that was moved because its content got larger does not return when the content gets smaller, only when the limits change. The content may depend on the position, for example a text that shows `x`: 100 is one digit longer than 99, does not fit, and the block would go back and forth for ever.
-- New props and `moveTo()` may come in one update with a new text. So an `auto` block is measured after the update, and only then is its place remembered and `update:x` or `update:y` sent, one tick later than for a block with a size in pixels.
+- New props and `moveTo()` may come in one update with a new text. So with `parentLimitation` an `auto` block is measured after the update, and only then is its place remembered and `update:x` and `update:y` sent, both together. That is later than for a block with a size in pixels, and there is no promise how many ticks later: the owner may answer with another number, and then the content is measured again. Without limits the size does not change the place, and the numbers are sent at once.
+- A plain prop that brings back the number we have sent is not a change, but the content is measured after it: the text may show this number.
 
 Gestures:
 

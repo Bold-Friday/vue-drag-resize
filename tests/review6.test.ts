@@ -7,7 +7,7 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 import { h, nextTick, ref } from 'vue';
-import { layout, models, mountBlock, pointer, resizeContent, resizeParent } from './helpers';
+import { drag, layout, models, mountBlock, pointer, resizeContent, resizeParent } from './helpers';
 import type { DragResizeRect } from '../src';
 
 async function drain() {
@@ -162,6 +162,42 @@ describe('blocks with an `auto` size', () => {
     await drain();
     expect([b.box()[0], b.props.x, content.offsetWidth]).toEqual([246, 246, 65]);
   });
+
+  for (const [side, size] of [['x', 'w'], ['y', 'h']] as const) {
+    it(`W01: a number that a plain prop brings back is measured with its own text, ${side}`, async () => {
+      // The text is 40 pixels at 255 and 140 at any other place. The parent is 289.
+      const shown = ref(149);
+      const text = () => 'x'.repeat(shown.value === 255 ? 4 : 14);
+      const b = await mountText({ isActive: true, x: 0, y: 0, [side]: 149, [size]: 'auto', parentW: 289, parentH: 289 }, text, false);
+      const save = (value: number) => (b.props[side] = shown.value = value);
+      b.props.onDragging = () => save(255);
+      b.props.onDragstop = (rect: DragResizeRect) => save(side === 'x' ? rect.left : rect.top);
+      await drain();
+      b.el.focus();
+      press(b.el, side === 'x' ? 'ArrowLeft' : 'ArrowUp');
+      await drain();
+      const stops = b.sent('dragstop').map(([rect]) => (rect as DragResizeRect)[side === 'x' ? 'left' : 'top']);
+      expect([stops, b.props[side], b.box()[side === 'x' ? 0 : 1]]).toEqual([[249], 249, 149]);
+    });
+
+    for (const parentLimitation of [false, true]) {
+      it(`moveTo() in dragstop changes both numbers of v-model together, auto ${size}, limits ${parentLimitation}`, async () => {
+        const b = mountBlock({ isActive: true, x: 10, y: 20, w: 100, h: 80, [size]: 'auto', parentLimitation });
+        models(b.props, 'x', 'y');
+        const saved: unknown[] = [];
+        b.props.onDragstop = () => {
+          b.vm.moveTo(10, 20);
+          saved.push([b.props.x, b.props.y]);
+        };
+        await drain();
+        await drag(b.el, 30, 30);
+        // With limits the new text decides about the place, so both numbers come later.
+        expect(saved).toEqual([parentLimitation ? [40, 50] : [10, 20]]);
+        await drain();
+        expect([b.props.x, b.props.y, ...b.box().slice(0, 2)]).toEqual([10, 20, 10, 20]);
+      });
+    }
+  }
 });
 
 describe('waits for R4, keyboard and cancel', () => {

@@ -485,6 +485,8 @@ The ref is empty until the block is on the page. So call the methods in a listen
 
 Moves the block. Respects `parentLimitation`. Sends `update:x` and `update:y` if they have changed, no gesture events.
 
+If `w` or `h` is `'auto'` and `parentLimitation` is on, both numbers are sent only after the page is updated and the content is measured. Until then your data has both old numbers. Do not count on a fixed number of ticks: use the `update:` events. A block that is removed before that sends nothing. So if you return the block and close it in the same listener, write `x` and `y` into your own data instead of calling `moveTo()`.
+
 #### `resizeTo(w, h)`
 
 Resizes the block. Respects `parentLimitation`, but not `minw`, `minh`, `maxw`, `maxh`. Sends `update:w` and `update:h` if they have changed, no gesture events. If the larger block does not fit where it is, it is moved inside the parent, and `update:x` or `update:y` is sent too.
