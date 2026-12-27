@@ -39,13 +39,12 @@ A release has two steps. A tag `v*` starts `release.yml`, which puts the version
 
 ## Settings of the repository
 
-Parts of `.github` do not work without them:
+Parts of `.github` do not work without them. GitHub Pages is not needed: the demo is on [another site](#address-of-the-demo).
 
-- **Pages**, Source: GitHub Actions. For `demo.yml`.
 - **Discussions**: on. `ISSUE_TEMPLATE/config.yml` and `CONTRIBUTING.md` lead there.
 - **Private vulnerability reporting**: on. `SECURITY.md` leads there.
 - The labels `bug` and `enhancement` must exist: the issue forms set them.
-- `demo-check.yml` runs on a schedule only from the default branch.
+- `demo-check.yml` runs on a schedule only from the default branch. It fails until the demo is on the site.
 
 On npmjs.com the trusted publisher of the package is this repository and `release.yml`, without an environment.
 
@@ -89,17 +88,33 @@ By hand:
 
 ## Address of the demo
 
-`https://bold-friday.github.io/vue-drag-resize/` is in `README.md`, `README.zh-CN.md`, `llms.txt`, `package.json` (`homepage`), `.github/workflows/demo-check.yml` and in the generated `llms-full.txt` and `demo/public/llms*.txt`. To change it:
+The demo is at https://boldfriday.com/vue-drag-resize/. It is a folder with static files in the repository of the studio's site, `apps/site/public/vue-drag-resize`. Nothing in this repository publishes it, and no secret for it is kept on GitHub.
+
+Update it after a release and on switch day, when the install command on the page changes. `SITE` is the folder with a clean new branch of the site:
 
 ```bash
-git grep -l 'https://bold-friday.github.io/vue-drag-resize/' -- ':!MAINTAINING.md' |
-  xargs perl -pi -e 's#https://bold-friday\.github\.io/vue-drag-resize/#https://NEW-ADDRESS/#g'
-npm run docs:llms
+SITE=~/path/to/boldfriday.com
+export DEMO_BASE=/vue-drag-resize/
+npm ci
+npm run demo:build && node demo/check.mjs &&
+  rm -rf "$SITE/apps/site/public/vue-drag-resize" &&
+  cp -R demo/dist "$SITE/apps/site/public/vue-drag-resize"
+unset DEMO_BASE
 ```
 
-The paths in the built demo are relative, so it works from any folder. A known folder can be set: `DEMO_BASE=/vue-drag-resize/ npm run demo:build`.
+Then commit the folder in the repository of the site and deploy the site as usual.
+
+`DEMO_BASE` is needed there: the site also answers at the address without the last slash, and relative paths would lead to the wrong folder. Without `DEMO_BASE` the paths are relative and the demo works from any folder that is opened with the slash.
 
 `demo-check.yml` looks for `data-vdr-demo="ok"` in the HTML. It is there even when the script of the page is broken: that is what `node demo/check.mjs` is for.
+
+The address is in `README.md`, `README.zh-CN.md`, `llms.txt`, `package.json` (`homepage`), `.github/workflows/demo-check.yml` and in the generated `llms-full.txt` and `demo/public/llms*.txt`. To change it:
+
+```bash
+git grep -l 'https://boldfriday.com/vue-drag-resize/' -- ':!MAINTAINING.md' |
+  xargs perl -pi -e 's#https://boldfriday\.com/vue-drag-resize/#https://NEW-ADDRESS/#g'
+npm run docs:llms
+```
 
 ## Check of the packed library
 

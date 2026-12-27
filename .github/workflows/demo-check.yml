@@ -10,7 +10,7 @@ on:
 permissions: {}
 
 env:
-  DEMO_URL: https://bold-friday.github.io/vue-drag-resize/
+  DEMO_URL: https://boldfriday.com/vue-drag-resize/
 
 jobs:
   check:

@@ -1,5 +1,6 @@
 /**
  * Checks the built page in the installed Chrome, without a window: `npm run demo:build && node demo/check.mjs`.
+ * With `DEMO_BASE` in the build, give the same `DEMO_BASE` to the check.
  * Needs no packages. `CHROME` is the path to the browser, `SHOTS` is a folder for screenshots (none by default).
  */
 import assert from 'node:assert/strict';
@@ -13,9 +14,10 @@ const CHROME = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/M
 const DIST = new URL('./dist/', import.meta.url).pathname;
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.ttf': 'font/ttf' };
 
-// The site is served from a subfolder: all its paths must be relative.
+// Without DEMO_BASE the page is served from a folder it does not know: all its paths must be relative.
+const BASE = process.env.DEMO_BASE || '/some/folder/';
 const server = createServer(async (request, response) => {
-  const path = normalize(new URL(request.url, 'http://x').pathname).replace('/some/folder/', '') || 'index.html';
+  const path = normalize(new URL(request.url, 'http://x').pathname).replace(BASE, '') || 'index.html';
   try {
     const body = await readFile(join(DIST, path));
     response.writeHead(200, { 'content-type': TYPES[extname(path)] ?? 'text/plain' }).end(body);
@@ -94,7 +96,7 @@ try {
       { name: 'prefers-reduced-motion', value: 'reduce' },
     ];
     await send('Emulation.setEmulatedMedia', { features });
-    await send('Page.navigate', { url: `${origin}/some/folder/` });
+    await send('Page.navigate', { url: `${origin}${BASE}` });
     for (let i = 0; i < 100 && !(await run(`!!document.querySelector('.sheet .vdr')`).catch(() => false)); i++) {
       await new Promise((resolve) => setTimeout(resolve, 100));
     }

@@ -25,7 +25,7 @@ npm i vue-drag-resize@next
 > **Warning:** plain `npm i vue-drag-resize` will install 3.x no earlier than SWITCH_DATE, at least 14 days after the release candidate. Projects on Vue 2 should write `vue-drag-resize@vue2` or `^1.5.4`.
 <!-- /rc -->
 
-**[Live demo](https://bold-friday.github.io/vue-drag-resize/)** · [Guide](docs/guide.md) · [API](docs/api.md) · [Recipes](#recipes) · [Accessibility](docs/accessibility.md)
+**[Live demo](https://boldfriday.com/vue-drag-resize/)** · [Guide](docs/guide.md) · [API](docs/api.md) · [Recipes](#recipes) · [Accessibility](docs/accessibility.md)
 
 ## Example
 
