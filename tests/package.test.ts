@@ -1,13 +1,14 @@
 /** Checks of the built files. `npm test` builds them first. */
-import { execFileSync } from 'node:child_process';
+import { execFileSync, execSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { expect, it, vi } from 'vitest';
 import * as Vue from 'vue';
 
-const root = fileURLToPath(import.meta.url).replace(/tests\/[^/]*$/, '');
-const dist = (name: string) => `${root}dist/${name}`;
+const root = join(fileURLToPath(import.meta.url), '../..');
+const dist = (name: string) => join(root, 'dist', name);
 const nodeRequire = createRequire(import.meta.url);
 
 function renders(component: Vue.Component) {
@@ -43,7 +44,7 @@ it('#150 require() gives the component and does not touch a global Vue', () => {
 it('#121 #124 both module formats load in plain Node', () => {
   const run = (code: string) =>
     execFileSync(process.execPath, ['--input-type=module', '-e', code], { encoding: 'utf8', cwd: root }).trim();
-  const esm = JSON.stringify(dist('index.js'));
+  const esm = JSON.stringify(pathToFileURL(dist('index.js')).href);
   const cjs = JSON.stringify(dist('index.cjs'));
   expect(run(`import V, { useDragResize } from ${esm}; console.log(V.name, typeof useDragResize)`)).toBe('VueDragResize function');
   expect(run(`import { createRequire } from 'node:module'; console.log(createRequire(${cjs})(${cjs}).default.name)`)).toBe('VueDragResize');
@@ -52,3 +53,12 @@ it('#121 #124 both module formats load in plain Node', () => {
 it('style.css carries the mark that stops the automatic styles', () => {
   expect(readFileSync(dist('style.css'), 'utf8')).toMatch(/:root\s*{[^}]*--vdr-css:\s*1/);
 });
+
+// With two of them npm takes the first `README.*` that it finds, and 3.0.0-rc.0 had the Chinese page on npmjs.com.
+it('the archive for npm has one README and the migration guide', () => {
+  const output = execSync('npm pack --dry-run --json --ignore-scripts', { encoding: 'utf8', cwd: root });
+  const [{ files }] = JSON.parse(output) as [{ files: { path: string }[] }];
+  const names = files.map((file) => file.path);
+  expect(names.filter((name) => /^readme/i.test(name))).toEqual(['README.md']);
+  expect(names).toContain('MIGRATION.md');
+}, 30_000);

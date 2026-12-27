@@ -18,7 +18,7 @@ const REPOSITORY = 'https://github.com/Bold-Friday/vue-drag-resize';
 const recipes = readdirSync(join(root, 'docs/recipes')).sort().map((name) => `docs/recipes/${name}`);
 /** What goes into `llms-full.txt`, in this order. */
 const PARTS = ['README.md', 'docs/guide.md', 'docs/api.md', 'docs/accessibility.md', ...recipes, 'MIGRATION.md'];
-export const PAGES = [...PARTS, 'README.zh-CN.md'];
+export const PAGES = [...PARTS, 'docs/README.zh-CN.md'];
 
 const insertExamples = (text) =>
   text.replace(

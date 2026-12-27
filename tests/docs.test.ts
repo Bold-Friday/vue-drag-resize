@@ -24,7 +24,7 @@ describe('generated files', () => {
   it('llms-full.txt starts with a list of contents, and the numbers of the lines are right', () => {
     const lines = read('llms-full.txt').split('\n');
     const contents = [...lines.join('\n').split('\n---\n')[0]!.matchAll(/^- Line (\d+), (\S+): /gm)];
-    expect(contents.map((item) => item[2])).toEqual((PAGES as string[]).filter((file) => file !== 'README.zh-CN.md'));
+    expect(contents.map((item) => item[2])).toEqual((PAGES as string[]).filter((file) => file !== 'docs/README.zh-CN.md'));
     for (const [, line, file] of contents) expect(lines[Number(line) - 1]).toMatch(new RegExp(`^Source: .*/${file}$`));
   });
 

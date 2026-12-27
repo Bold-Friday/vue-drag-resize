@@ -1878,6 +1878,17 @@ npm i vue-drag-resize@next
 | 3.3 or newer, below 4 | 3.x | `npm i vue-drag-resize@next` |
 | 2.x | 1.5.5, frozen | `npm i vue-drag-resize@vue2` |
 
+**Imports from `vue-drag-resize/src` do not work in 3.x:** the package has only the built files. On Vue 3.3 or newer replace any of them with the import of the package:
+
+```diff
+-import VueDragResize from 'vue-drag-resize/src';
+-import VueDragResize from 'vue-drag-resize/src/components/vue-drag-resize.vue';
+-import VueDragResize from 'vue-drag-resize/src/component/vue-drag-resize.vue';
++import VueDragResize from 'vue-drag-resize';
+```
+
+A project on Vue 2 stays on `vue-drag-resize@vue2` and keeps its imports.
+
 - [From 1.x (Vue 2)](#from-1x-vue-2)
 - [From 2.x (Vue 3)](#from-2x-vue-3)
 - [Coming from a fork or from `vue-drag-resize/src`](#coming-from-a-fork-or-from-vue-drag-resizesrc)

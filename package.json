@@ -51,7 +51,8 @@
   "unpkg": "./dist/index.global.js",
   "jsdelivr": "./dist/index.global.js",
   "files": [
-    "dist"
+    "dist",
+    "MIGRATION.md"
   ],
   "publishConfig": {
     "tag": "next"

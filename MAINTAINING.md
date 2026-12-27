@@ -54,6 +54,12 @@ npm view vue-drag-resize dist-tags --json
 
 `next` must be the version that you have approved, and `latest` must still be `1.5.5` (after the switch day, the last stable version).
 
+```bash
+npm view vue-drag-resize@next readmeFilename
+```
+
+It must print `README.md`. A second `README.*` in the root of the repository gets into the archive, and npm may show it instead: that is why the Chinese page is in `docs/`.
+
 If the job `stage` fails, look into "Staged Packages" before you run it again: the version may be in the queue already.
 
 ## Settings of the repository
@@ -69,11 +75,11 @@ On npmjs.com the trusted publisher of the package is this repository, `release.y
 
 ## Day of the release candidate
 
-`SWITCH_DATE` is the date before which plain `npm i vue-drag-resize` does not move to 3.x. It is in `README.md` and `README.zh-CN.md`, and from there in the generated `llms-full.txt` and `demo/public/llms-full.txt`. On macOS:
+`SWITCH_DATE` is the date before which plain `npm i vue-drag-resize` does not move to 3.x. It is in `README.md` and `docs/README.zh-CN.md`, and from there in the generated `llms-full.txt` and `demo/public/llms-full.txt`. On macOS:
 
 ```bash
 SWITCH=$(date -v+15d +%F)
-perl -pi -e "s/SWITCH_DATE/$SWITCH/g" README.md README.zh-CN.md
+perl -pi -e "s/SWITCH_DATE/$SWITCH/g" README.md docs/README.zh-CN.md
 npm run docs:llms
 git grep -n SWITCH_DATE -- ':!MAINTAINING.md'
 ```
@@ -86,7 +92,7 @@ The README on GitHub, the demo and the answers in issues change only after the r
 
 ## Switch day
 
-The day when `latest` moves to 3.x. The install command with `@next` is in `README.md`, `README.zh-CN.md`, `MIGRATION.md`, `docs/guide.md`, `llms.txt`, `examples/script-tag.html`, `demo/src/App.vue`, `demo/index.html` and in the generated `llms-full.txt` and `demo/public/llms*.txt`. The notes about the release candidate stand between `<!-- rc -->` and `<!-- /rc -->`.
+The day when `latest` moves to 3.x. The install command with `@next` is in `README.md`, `docs/README.zh-CN.md`, `MIGRATION.md`, `docs/guide.md`, `llms.txt`, `examples/script-tag.html`, `demo/src/App.vue`, `demo/index.html` and in the generated `llms-full.txt` and `demo/public/llms*.txt`. The notes about the release candidate stand between `<!-- rc -->` and `<!-- /rc -->`.
 
 The order: prepare 3.0.0 in a separate branch, release it from there under `next`, check a clean install of `vue-drag-resize@3.0.0`, move `latest`, and only then merge the branch into `main` and update the demo. Until `latest` moves, plain `npm i vue-drag-resize` gives 1.x, so `main` must keep the old command.
 
@@ -132,7 +138,7 @@ Then commit the folder in the repository of the site and deploy the site as usua
 
 `demo-check.yml` looks for `data-vdr-demo="ok"` in the HTML. It is there even when the script of the page is broken: that is what `node demo/check.mjs` is for.
 
-The address is in `README.md`, `README.zh-CN.md`, `llms.txt`, `package.json` (`homepage`), `.github/workflows/demo-check.yml` and in the generated `llms-full.txt` and `demo/public/llms*.txt`. To change it:
+The address is in `README.md`, `docs/README.zh-CN.md`, `llms.txt`, `package.json` (`homepage`), `.github/workflows/demo-check.yml` and in the generated `llms-full.txt` and `demo/public/llms*.txt`. To change it:
 
 ```bash
 git grep -l 'https://boldfriday.com/vue-drag-resize/' -- ':!MAINTAINING.md' |

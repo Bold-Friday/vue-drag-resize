@@ -1,8 +1,8 @@
-[English](README.md) | 简体中文
+[English](../README.md) | 简体中文
 
 # vue-drag-resize
 
-> 本页为机器翻译，检查日期：2026-12-27。如与英文版不一致，以[英文版](README.md)为准。
+> 本页为机器翻译，检查日期：2026-12-27。如与英文版不一致，以[英文版](../README.md)为准。
 
 适用于 Vue 3 的拖拽与缩放组件。支持鼠标、触摸和键盘，使用 TypeScript 编写，除 Vue 外无依赖。
 
@@ -12,7 +12,7 @@
 | --- | --- | --- |
 | Vue 3.3 及以上，低于 4 | 3.x | `npm i vue-drag-resize@next` |
 | Vue 2 | 1.5.5（不再更新） | `npm i vue-drag-resize@vue2` |
-| 已在使用 2.x | 3.x，属性名和事件名不变 | 先将 Vue 升级到 3.3 或以上，再运行 `npm i vue-drag-resize@next`，然后阅读 [MIGRATION.md](MIGRATION.md) |
+| 已在使用 2.x | 3.x，属性名和事件名不变 | 先将 Vue 升级到 3.3 或以上，再运行 `npm i vue-drag-resize@next`，然后阅读 [MIGRATION.md](../MIGRATION.md) |
 
 <!-- rc -->
 3.0 目前是候选版本（release candidate）。不带标签的 `npm i vue-drag-resize` 仍然安装用于 Vue 2 的 1.5.5。
@@ -142,7 +142,7 @@ function remove(id: number) {
 
 ## 更多（英文）
 
-- [入门指南](docs/guide.md)
-- [全部属性、事件和方法](docs/api.md)
-- [示例：窗口、仪表盘、裁剪图片、签名、缩放画布、Nuxt](docs/recipes)
-- [从 1.x 和 2.x 迁移](MIGRATION.md)
+- [入门指南](guide.md)
+- [全部属性、事件和方法](api.md)
+- [示例：窗口、仪表盘、裁剪图片、签名、缩放画布、Nuxt](recipes)
+- [从 1.x 和 2.x 迁移](../MIGRATION.md)
