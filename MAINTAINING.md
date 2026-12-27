@@ -127,7 +127,11 @@ When you have checked something, change this list and [docs/accessibility.md](do
 ## Known limits
 
 - The labels of the handles and the description of the block for screen readers are only in English. There is no prop for a translation.
-- On a block smaller than 16 pixels the handles overlap: they do not get smaller than 8 pixels.
+- On a block smaller than 16 pixels (in the coordinates of the parent) the handles overlap: they do not get smaller than 8 pixels, so that the handles of a block without a size do not disappear.
+- With a `v-model` that stores the number later (a debounce) the block jumps back to the old value after every step of a gesture: on the next tick the value of the owner wins. [MIGRATION.md](MIGRATION.md) says to store the value in the handler.
+- If an application binds `update:x`, never stores the number, and its `x` is outside the parent, the corrected number is sent again with the next gesture or change. There is no loop of events, and there is a test.
+- The click after a drag is recognized by `detail` greater than zero and by `pointerId` when the click has one. Chrome sends it so. Safari and Firefox are not checked: if their `detail` is 0, the click after a drag passes.
+- While the finger or the button of a cancelled gesture is still down, a second press on the same block is not taken.
 - A corner handle takes 12 pixels inside the block. If a selection of text ends there, Chrome drops it. A padding inside the block helps.
 - `useDragResize()` is not in the file for the `<script>` tag: the global `VueDragResize` is only the component.
 

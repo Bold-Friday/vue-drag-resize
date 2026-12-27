@@ -3,18 +3,13 @@
 In most projects it is enough to change the version. The props and events have the same names, types and default values.
 
 ```bash
-npm i vue-drag-resize@next
+npm install vue-drag-resize@3
 ```
 
-| Your Vue | Version of vue-drag-resize | Install |
-| --- | --- | --- |
-| 3.3 or newer | 3.x | `npm i vue-drag-resize@next` |
-| 2.x | 1.5.4, frozen | `npm i vue-drag-resize@vue2` |
-
-- [From 1.x (Vue 2)](#from-1x-vue-2)
-- [From 2.x (Vue 3)](#from-2x-vue-3)
-- [Coming from a fork or from `vue-drag-resize/src`](#coming-from-a-fork-or-from-vue-drag-resizesrc)
-- [What behaves differently](#what-behaves-differently)
+| Your Vue | Version of vue-drag-resize |
+| --- | --- |
+| 3.3 or newer | 3.x |
+| 2.x | 1.5.4 |
 
 ## From 1.x (Vue 2)
 
@@ -25,7 +20,7 @@ npm i vue-drag-resize@next
 
    ```html
    <script src="https://cdn.jsdelivr.net/npm/vue@3"></script>
-   <script src="https://cdn.jsdelivr.net/npm/vue-drag-resize@next"></script>
+   <script src="https://cdn.jsdelivr.net/npm/vue-drag-resize@3"></script>
    <script>
      Vue.createApp({ /* ... */ }).component('VueDragResize', VueDragResize).mount('#app');
    </script>
@@ -39,40 +34,6 @@ npm i vue-drag-resize@next
 2. Remove the workarounds: a changing `key`, `setTimeout` or `nextTick` around `x`, `y`, `w`, `h`, `@mousedown.stop` on fields, your own `.d.ts` file, a patched copy of the component.
 3. Read the list below.
 
-## Coming from a fork or from `vue-drag-resize/src`
-
-Before 3.0 there was no working version for Vue 3 under the usual name, so people installed the fork `vue3-drag-resize` or imported the source file of the component. This path is no longer needed. Two lines change.
-
-The fork, `package.json`:
-
-```diff
--    "vue3-drag-resize": "^2.0.5",
-+    "vue-drag-resize": "^3.0.0-rc.0",
-```
-
-and the import:
-
-```diff
--import VueDragResize from 'vue3-drag-resize';
-+import VueDragResize from 'vue-drag-resize';
-```
-
-The source file, `package.json`:
-
-```diff
--    "vue-drag-resize": "^1.5.4",
-+    "vue-drag-resize": "^3.0.0-rc.0",
-```
-
-and the import:
-
-```diff
--import VueDragResize from 'vue-drag-resize/src/components/vue-drag-resize.vue';
-+import VueDragResize from 'vue-drag-resize';
-```
-
-If you wrote your own `declare module 'vue-drag-resize'`, delete it: it hides the types from the package. Then read the list below.
-
 ## What behaves differently
 
 ### Changing props from code
@@ -81,15 +42,16 @@ If you wrote your own `declare module 'vue-drag-resize'`, delete it: it hides th
 - `minw`, `minh`, `maxw`, `maxh` and the grid limit only the user. Your code may set a smaller size or a position between the grid lines.
 - With `parentLimitation` the values from code, including the first ones, are brought inside the parent: a block that is too large is reduced, then moved inside. `update:x` and the other `update:` events tell you the new values.
 - When the parent changes its size, a block with `parentLimitation` moves inside the new limits, and returns when there is room again.
-- While the user holds the block, the pointer decides. `x` or `y` changed by your code during a drag is applied at once, but only until the next movement of the pointer; `w` and `h` follow your code. Escape returns only what the gesture has changed. A new limit (`parentLimitation`, the size of the parent) applies at once, without one more `dragging` or `resizing`.
-- With `v-model:x` (or `:x` together with `@update:x`) your value wins after every step. If you do not store the new value, the block returns to yours. Without `@update:x` the block stays where the user has put it, as before.
+- Values from your code apply at once, also while the user holds the block. During a drag the pointer decides about `x` and `y`: your new `x` stays only until the next movement, but a new `w` or `h` stays for good. During a resize the pointer decides about all four. With `v-model` your value is checked after every step: if you store another number, or keep the old one, the block takes it. So store the value right away in the handler of `update:x`; if you store it later, for example with a debounce, the block jumps back in the meantime. Escape and `cancel()` return only what the gesture has changed.
+- A new limit (`parentLimitation`, the size of the parent) during a gesture applies at once, without one more `dragging` or `resizing`.
+- With `v-model:x` (or `:x` together with `@update:x`) your value is the final one. If you do not store the new value, the block returns. Without `@update:x` the block stays where the user has put it, as before.
 
 ### Press, click and drag
 
 - A drag starts after the pointer has moved by 3 pixels. A plain click sends only `clicked`, no `dragging` and no `dragstop`. Set `:dragThreshold="0"` to start at once.
 - A press on a handle without a movement sends nothing.
 - `dragging` is not sent once more right before `dragstop`.
-- After a real drag the browser's `click` on the block is swallowed, so a button inside it does not fire. Clicks on the rest of the page are not touched.
+- After a real drag the browser's `click` is swallowed, so a button under the pointer does not fire.
 - A press on `input`, `textarea`, `select`, `option` or `contenteditable` does not start a drag. Buttons and links can still be dragged by.
 - The component does not call `preventDefault()` or `stopPropagation()` on a press any more. Your own listeners outside the block now see it. To stop it, write `@clicked.stop`.
 - The component listens to pointer events, not to mouse and touch events. `@mousedown.stop` inside the block no longer prevents dragging: use `dragCancel`, or `@pointerdown.stop`. The argument of `clicked` is a `PointerEvent`, so it has no `touches`. Tests that send `mousedown` must send `pointerdown`, `pointermove` and `pointerup`.
@@ -113,7 +75,7 @@ If you wrote your own `declare module 'vue-drag-resize'`, delete it: it hides th
 - `gridX="0"` or `gridY="0"` turns the grid off along that axis.
 - `w="auto"` and `h="auto"` follow the content until the user resizes that side. In 1.5.4 the size stayed `auto` forever and could not be changed; in 2.x it was measured once.
 - With `parentLimitation` an `auto` side is never larger than the parent. Content that does not fit goes on outside the block; to scroll it, add `overflow: auto` to `.vdr-content` in your CSS.
-- `update:w` and `update:h` may carry `'auto'`: when Escape or `cancel()` returns a block that had this size. A block that never had it sends only numbers.
+- `update:w` and `update:h` may carry `'auto'`: when Escape or `cancel()` returns a block that had this size.
 
 ### Markup and styles
 

@@ -58,6 +58,11 @@ export function click(target: Element, init: Init = {}): boolean {
   return target.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
 }
 
+/** The click that a browser sends after a release. Unlike `element.click()`, it has `detail` and the number of the pointer. */
+export function pointerClick(target: Element, init: Init = {}): boolean {
+  return !pointer(target, 'click', 0, 0, { buttons: 0, detail: 1, ...init }).defaultPrevented;
+}
+
 export async function key(target: Element, name: string, init: KeyboardEventInit = {}): Promise<KeyboardEvent> {
   const event = new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true, ...init });
   target.dispatchEvent(event);

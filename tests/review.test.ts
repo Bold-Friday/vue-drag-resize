@@ -1,5 +1,8 @@
 /**
  * Mistakes that were found in the review of the code before the release of 3.0. R01-R17 are their numbers in that review.
+ *
+ * The expected results of R01 and R02 have changed since: a value from the page now applies at once, also during a gesture, and
+ * the next movement of the pointer decides about x and y again. R08 was decided differently from the start.
  */
 import { createRequire } from 'node:module';
 import { mount } from '@vue/test-utils';
@@ -25,7 +28,7 @@ it.each([[false, 200], [true, 100]] as const)('#68: 1000 x 200 in a parent of 50
   expect(box()).toEqual([0, 0, 500, height]);
 });
 
-it('R01: a value that the page writes to v-model during a drag survives one more movement', async () => {
+it('R01: a value that the page writes to v-model during a drag stays until the pointer moves again', async () => {
   const { el, props, box } = mountBlock({ x: 0 });
   models(props, 'x');
   await flush();
@@ -34,13 +37,13 @@ it('R01: a value that the page writes to v-model during a drag survives one more
   expect(props.x).toBe(20);
   props.x = 300;
   await flush();
-  expect(box()[0]).toBe(20);
+  expect(box()[0]).toBe(300);
   pointer(el, 'pointermove', 40);
   await flush();
   expect(box()[0]).toBe(40);
   pointer(el, 'pointerup', 40);
   await flush();
-  expect([box()[0], props.x]).toEqual([300, 300]);
+  expect([box()[0], props.x]).toEqual([40, 40]);
 });
 
 it('R02: cancelling a drag does not lose a new width from the page', async () => {
@@ -48,7 +51,7 @@ it('R02: cancelling a drag does not lose a new width from the page', async () =>
   start(el);
   props.w = 150;
   await flush();
-  expect(box()[2]).toBe(100);
+  expect(box()).toEqual([20, 0, 150, 200]);
   vm.cancel();
   pointer(el, 'pointerup', 20);
   await flush();
@@ -248,11 +251,15 @@ it('R15: Escape without changes from the keyboard does not undo a change of x fr
 it('R16: a change of aspectRatio alone applies at once, not on the next layout event', async () => {
   const { props, box } = mountBlock({ parentLimitation: true, parentW: 500, parentH: 400, w: 1000, h: 200 });
   await flush();
+  expect(box()).toEqual([0, 0, 500, 200]);
   props.aspectRatio = true;
   await flush();
-  const before = box();
-  await resizeParent(510, 400);
-  expect(box()).toEqual(before);
+  expect(box()).toEqual([0, 0, 500, 100]);
+  await resizeParent(510, 400); // parentW and parentH win, so nothing changes
+  expect(box()).toEqual([0, 0, 500, 100]);
+  props.aspectRatio = false;
+  await flush();
+  expect(box()).toEqual([0, 0, 500, 200]);
 });
 
 it('R17: a new parent size without limits does not repeat dragging', async () => {

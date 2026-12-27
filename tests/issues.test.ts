@@ -18,6 +18,7 @@ import {
   models,
   mountBlock,
   pointer,
+  pointerClick,
   rectOf,
   resizeContent,
   resizeParent,
@@ -185,13 +186,13 @@ describe('changing x, y, w, h from code', () => {
     ]);
   });
 
-  it('a prop changed during a gesture does not interrupt it', async () => {
+  it('a prop changed during a gesture applies at once and does not interrupt it', async () => {
     const { el, props, box } = mountBlock({ x: 0, y: 0 });
     pointer(el, 'pointerdown', 0, 0);
     pointer(el, 'pointermove', 50, 0);
     props.x = 400;
     await nextTick();
-    expect(box()[0]).toBe(50);
+    expect(box()[0]).toBe(400);
     pointer(el, 'pointermove', 60, 0);
     await nextTick();
     expect(box()[0]).toBe(60);
@@ -407,12 +408,18 @@ describe('click or drag', () => {
     pointer(target, 'pointerdown', 0, 0);
     pointer(target, 'pointermove', 40, 0);
     pointer(target, 'pointerup', 40, 0);
-    target.click(); // the browser sends it right after the release
+    // A click by a listener works and does not use up the protection from the click that the browser sends.
+    target.click();
+    expect(onClick).toHaveBeenCalledTimes(1);
+    onClick.mockClear();
+    expect(pointerClick(target)).toBe(false);
     await nextTick();
     expect(box()[0]).toBe(40);
     expect(onClick).not.toHaveBeenCalled();
 
-    click(target);
+    pointer(target, 'pointerdown', 40, 0);
+    pointer(target, 'pointerup', 40, 0);
+    expect(pointerClick(target)).toBe(true);
     expect(onClick).toHaveBeenCalledTimes(1);
   });
 
@@ -426,7 +433,7 @@ describe('click or drag', () => {
     pointer(el, 'pointerup', 40, 0);
     vi.runAllTimers();
     vi.useRealTimers();
-    el.querySelector('button')!.click();
+    pointerClick(el.querySelector('button')!);
     expect(onClick).toHaveBeenCalledTimes(1);
   });
 
