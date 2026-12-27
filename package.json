@@ -70,6 +70,10 @@
     "docs:llms": "node scripts/build-llms.mjs",
     "check:pack": "node scripts/check-pack.mjs"
   },
+  "overrides": {
+    "glob": "^15.0.16",
+    "minimatch": "^11.0.28"
+  },
   "peerDependencies": {
     "vue": "^3.3.0"
   },
