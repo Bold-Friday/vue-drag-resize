@@ -2,6 +2,119 @@
 
 Дата: 27.12.2026. Ветка `v3` от `origin/vue3`. Ничего не опубликовано и не отправлено.
 
+## Перед выпуском
+
+По порядку, каждая до конца:
+
+```bash
+npm ci
+npm run typecheck
+npm test              # сначала собирает пакет
+npm run lint:pkg
+npm run test:browser  # жесты в установленном Chrome
+npm run demo:build && node demo/check.mjs
+npm run check:pack    # установка из архива в новые проекты Vite и Nuxt, около 2 минут и 1 ГБ на время прогона
+```
+
+`npm run docs:llms` нужен после любой правки документации или `examples/`: он вставляет примеры в тексты и собирает
+`llms-full.txt`. Если забыть, `npm test` упадёт.
+
+Публикация двумя шагами: тег `v*` запускает `release.yml`, он кладёт версию в очередь npm, человек подтверждает её вторым
+фактором. Метка берётся из `publishConfig.tag`. **В журнале npm может написать «with tag latest»**: он печатает значение по
+умолчанию, а отправляет метку из `publishConfig` (прочитано в исходниках npm 11.21.3, `lib/commands/publish.js`, строки
+304–314 и вывод ниже; вживую не проверено). Настоящую метку смотреть в очереди, вкладка Staged Packages, до подтверждения.
+
+## В настройках GitHub
+
+Без этого часть файлов из `.github` не работает:
+
+- **Pages**, Source: GitHub Actions (для `demo.yml`);
+- **Discussions**: включить (туда ведут `ISSUE_TEMPLATE/config.yml` и `CONTRIBUTING.md`);
+- **Private vulnerability reporting**: включить (на него ведёт `SECURITY.md`);
+- метки `bug` и `enhancement` должны существовать: их ставят шаблоны;
+- `demo-check.yml` работает по расписанию только из ветки по умолчанию.
+
+## В день выпуска пробной версии
+
+`SWITCH_DATE` это дата, раньше которой обычная установка не перейдёт на 3.x. Стоит в `README.md` и `README.zh-CN.md`, а
+оттуда попадает в `llms-full.txt` и `demo/public/llms-full.txt`. Одной замены в README мало: без второй команды упадут тесты.
+
+```bash
+SWITCH=$(date -v+14d +%F)
+perl -pi -e "s/SWITCH_DATE/$SWITCH/g" README.md README.zh-CN.md
+npm run docs:llms
+git grep -n SWITCH_DATE -- ':!NOTES.md'   # ничего
+```
+
+## В день переключения
+
+Команда установки с `@next` стоит в файлах: `README.md`, `README.zh-CN.md`, `MIGRATION.md`, `docs/guide.md`, `llms.txt`,
+`examples/script-tag.html`, `demo/src/App.vue` (строка в шапке), `demo/index.html` (текст без JavaScript) и в собранных
+`llms-full.txt`, `demo/public/llms*.txt`. Пояснения о пробной версии отмечены в текстах парой `<!-- rc -->` и `<!-- /rc -->`.
+
+Команда убирает пояснения, снимает `@next`, а в адресе jsDelivr ставит `@3`:
+
+```bash
+git grep -lE 'vue-drag-resize@next|<!-- rc -->|\^3\.0\.0-rc\.0' -- ':!NOTES.md' | xargs perl -0pi -e '
+  s#<!-- rc -->.*?<!-- /rc -->\n\n?##gs;
+  s#npm/vue-drag-resize\@next#npm/vue-drag-resize\@3#g;
+  s#vue-drag-resize\@next#vue-drag-resize#g;
+  s#\^3\.0\.0-rc\.0#^3.0.0#g'
+npm run docs:llms
+git grep -n '@next' -- ':!NOTES.md'       # ничего
+```
+
+Ещё руками: в `CHANGELOG.md` заменить «(not released yet)» на дату; после перевода метки поменять `EXPECTED_LATEST` в
+`.github/workflows/release.yml` с `1.5.4` на `3.0.0`.
+
+## Адрес демо
+
+Заглушка `https://bold-friday.github.io/vue-drag-resize/` стоит в `README.md`, `README.zh-CN.md`, `llms.txt`,
+`package.json` (`homepage`), `.github/workflows/demo-check.yml`, `docs/outreach/release-note.md` и в собранных
+`llms-full.txt`, `demo/public/llms*.txt`. Заменить:
+
+```bash
+git grep -l 'https://bold-friday.github.io/vue-drag-resize/' -- ':!NOTES.md' |
+  xargs perl -pi -e 's#https://bold-friday\.github\.io/vue-drag-resize/#https://НОВЫЙ-АДРЕС/#g'
+npm run docs:llms
+```
+
+## Демо
+
+Запуск: `npm run demo:dev`, адрес http://127.0.0.1:5199/. Сборка: `npm run demo:build`, результат в `demo/dist`.
+Если сайт живёт в известной папке, её можно задать: `DEMO_BASE=/vue-drag-resize/ npm run demo:build`. По умолчанию пути
+относительные и работают из любой папки.
+
+`demo/dist` около 1,4 МБ, из них 1,02 МБ шрифты: Montserrat 745 КБ, IBM Plex Mono 2 × 136 КБ. Код 128 КБ (50 КБ в gzip),
+стили 14 КБ (4 КБ в gzip), текст для агентов около 130 КБ не нужен странице и ею не загружается. Шрифты лежат в TTF, как в
+исходной папке: сжать их в WOFF2 здесь было нечем.
+
+Один прямоугольник тремя способами: `node demo/check.mjs` открывает готовую сборку в установленном Chrome без окна. Блок с
+датой из одного и того же начала приходит в одно и то же место (x +60, y +40, w −40): мышью (за тело блока и за правую
+ручку), с клавиатуры (стрелки на блоке и на ручке) и одними нажатиями на кнопки шага. Все 11 проверок проходят.
+
+Не проверено: Safari и Firefox, настоящий телефон, экранный чтец, буфер обмена (кнопки Copy).
+
+## Проверка установкой из архива
+
+Прогон 27.12.2026: Vite 8.4.6 и Nuxt 4.7.1, Vue 3.5.48, TypeScript 6.0.3. В обоих проектах прошли проверка типов, сборка и
+страница в Chrome: блок на месте, тащится, в консоли пусто. В Nuxt блок с размерами есть в HTML с сервера, стоит на месте и
+при выключенном JavaScript, предупреждений гидратации нет. Контрольный прогон с архивом без стилей в обоих проектах падает,
+как и должен. Для Nuxt проверена команда `nuxt generate`; запущенный сервер после `nuxt build` отдельно не проверяли.
+
+Место на диске: проект Vite 81 МБ, проект Nuxt 234 МБ, всего вместе с отдельным кэшем npm 951 МБ. Скрипт всё удалил.
+
+## Найдено при написании документации
+
+- `src/useDragResize.ts`, строка 522. После Escape во время перетаскивания обработчик ждёт следующий `pointerup`, чтобы
+  погасить клик. Если браузер вместо него пришлёт `pointercancel` (палец, системный жест), обработчик останется до
+  следующего нажатия и погасит чужой клик. Найдено чтением, в браузере не воспроизводилось. Не исправлено.
+- `src/types.ts`, описание `stickSize`: было сказано, что зона нажатия никогда не меньше 24 пикселей. У маленького блока она
+  меньше. Описание исправлено, код не менялся.
+- Описание блока для чтецов («draggable resizable item») и подписи ручек только на английском, пропа для перевода нет.
+  В `docs/accessibility.md` сказано прямо.
+- Строки `demo-check.yml` ищут признак в HTML. Он там есть, даже если сломан сам скрипт страницы.
+
 ## Версии инструментов
 
 vue 3.5.48, vite 8.4.6 (rolldown 1.6.0), vitest 5.1.2, @vitejs/plugin-vue 6.1.2, vue-tsc 3.4.5, @vue/tsconfig 0.9.1,
@@ -55,7 +168,7 @@ happy-dom не считает раскладку. В `tests/setup.ts` подме
 - Safari и Firefox на компьютере: захват указателя, гашение клика после перетаскивания, запрет выделения;
 - экранные чтецы (VoiceOver, NVDA). NVDA в режиме чтения может забирать стрелки себе;
 - перо;
-- страница с настоящей политикой CSP и настоящий проект на Nuxt (проверены только `renderToString` и гидратация);
+- страница с настоящей политикой CSP;
 - подключение с jsDelivr (файл проверен локально, выполнен как скрипт с глобальным `Vue`).
 
 ## Отступления от задания
