@@ -20,12 +20,14 @@ In this order, one at a time:
 ```bash
 npm ci
 npm run typecheck
-npm test              # builds the package first
+npm test
 npm run lint:pkg
-npm run test:browser  # gestures in the Chrome that is installed on the computer
+npm run test:browser
 npm run demo:build && node demo/check.mjs
-npm run check:pack    # new Vite and Nuxt projects; about 1 GB on the disk while it runs
+npm run check:pack
 ```
+
+`npm test` builds the package first. `test:browser` runs the gestures in the Chrome that is installed on the computer. `check:pack` installs the packed library into new Vite and Nuxt projects and needs about 1 GB on the disk while it runs.
 
 After any change in the documentation or in `examples/` run `npm run docs:llms`: it puts the examples into the pages and builds `llms-full.txt`. If you forget, `npm test` fails.
 
@@ -55,8 +57,10 @@ On npmjs.com the trusted publisher of the package is this repository and `releas
 SWITCH=$(date -v+14d +%F)
 perl -pi -e "s/SWITCH_DATE/$SWITCH/g" README.md README.zh-CN.md
 npm run docs:llms
-git grep -n SWITCH_DATE -- ':!MAINTAINING.md'   # nothing
+git grep -n SWITCH_DATE -- ':!MAINTAINING.md'
 ```
+
+The last command must print nothing.
 
 Do it before the tag: the README on npm is the one from the package.
 
@@ -73,8 +77,10 @@ git grep -lE 'vue-drag-resize@next|<!-- rc -->|\^3\.0\.0-rc\.[0-9]+' -- ':!MAINT
   s#vue-drag-resize\@next#vue-drag-resize#g;
   s#\^3\.0\.0-rc\.[0-9]+#^3.0.0#g'
 npm run docs:llms
-git grep -n '@next' -- ':!MAINTAINING.md'       # nothing
+git grep -n '@next' -- ':!MAINTAINING.md'
 ```
+
+The last command must print nothing.
 
 By hand:
 
