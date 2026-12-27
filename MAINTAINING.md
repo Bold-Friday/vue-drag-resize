@@ -28,15 +28,33 @@ node scripts/check-browser.mjs firefox
 npm run check:pack
 ```
 
-`npm test` builds the package first. `test:browser` runs the gestures in the Chrome that is installed on the computer, `check-browser.mjs` in the installed Firefox. `check:pack` installs the packed library into new Vite and Nuxt projects and needs about 1 GB on the disk while it runs.
+`npm test` builds the package first. `test:browser` runs the gestures in the Chrome that is installed on the computer, `check-browser.mjs` in the installed Firefox. `check:pack` installs the packed library into three new projects and needs about 1 GB on the disk while it runs.
 
 After any change in the documentation or in `examples/` run `npm run docs:llms`: it puts the examples into the pages and builds `llms-full.txt`. If you forget, `npm test` fails.
 
-A release has two steps. A tag `v*` starts `release.yml`, which puts the version into the npm queue. A maintainer then approves it with 2FA on npmjs.com, tab "Staged Packages".
+A release has two steps. A tag `v*` starts `release.yml`: it runs everything from `ci.yml` on the commit of the tag, builds the archive and puts it into the npm queue. A maintainer then approves it with 2FA on npmjs.com, tab "Staged Packages".
 
-- The dist-tag comes only from `publishConfig.tag` in `package.json`. It is always `next`, for stable versions too. `latest` is moved by hand.
+- The dist-tag comes only from `publishConfig.tag` in the `package.json` inside the archive. It is always `next`, for stable versions too, and `release.yml` accepts nothing else. `latest` is moved by hand.
+- The job that may put versions into the queue does not install the dependencies and does not run the code of the project. It takes the archive from the job before it and compares the sha256, which is printed in the log.
+- `npm stage publish` gets the path to the archive. By the documentation it works as `npm publish`, which takes one. That `publishConfig` is then read from the archive is only in the source of npm 11.21.3 (`lib/commands/publish.js`). `release.yml` installs exactly this version. Read that file again before you change the number.
 - **npm may print "with tag latest" in the log of the workflow.** By the source of npm 11.21.3 it prints the default and sends the tag from `publishConfig`. Look at the tag in "Staged Packages" before you approve.
-- `release.yml` fails if `latest` is not the version in its `EXPECTED_LATEST`.
+- The last step of `release.yml` reads `latest` before anybody has approved the version, and fails if it is not `EXPECTED_LATEST`. It says nothing about the tags after the approval.
+
+Before the approval compare the entry in "Staged Packages" with the log of the job `package`. If anything is different, reject it:
+
+- the package is `vue-drag-resize`, the version is the one of the tag, the dist-tag is `next`;
+- the hash of the commit in the log is the one that you have checked: `git rev-parse "v3.0.0-rc.0^{commit}"`;
+- the sha256 of the archive: `npm stage download <stage-id>`, then `shasum -a 256` for the file that it has saved. The id is in the log of the job `stage`.
+
+After the approval:
+
+```bash
+npm view vue-drag-resize dist-tags --json
+```
+
+`next` must be the version that you have approved, and `latest` must still be `1.5.4` (after the switch day, the last stable version).
+
+If the job `stage` fails, look into "Staged Packages" before you run it again: the version may be in the queue already.
 
 ## Settings of the repository
 
@@ -47,7 +65,7 @@ Parts of `.github` do not work without them. GitHub Pages is not needed: the dem
 - The labels `bug` and `enhancement` must exist: the issue forms set them.
 - `demo-check.yml` runs on a schedule only from the default branch. It fails until the demo is on the site.
 
-On npmjs.com the trusted publisher of the package is this repository and `release.yml`, without an environment.
+On npmjs.com the trusted publisher of the package is this repository, `release.yml` and the environment `npm-release`. The only action it needs is `npm stage publish`. The job `stage` uses the same environment, so create it in Settings, Environments, before the first release and allow only the tags `v*` there. GitHub makes a missing environment by itself, but without any rules.
 
 ## Day of the release candidate
 
@@ -124,9 +142,11 @@ npm run docs:llms
 
 ## Check of the packed library
 
-`npm run check:pack` installs the archive into a new Vite project and a new Nuxt project, checks the types, builds both and opens them in Chrome. For Nuxt it also checks the HTML from the server and the page without JavaScript. Then it takes the styles out of the archive and repeats: now the check has to fail.
+`npm run check:pack` installs the archive into three new projects: Vite, Vite with exactly the oldest Vue from `peerDependencies`, and Nuxt. It checks the types (a wrong prop must be an error), builds all three and opens them in Chrome. For Nuxt it also checks the HTML from the server and the page without JavaScript. Then it takes the styles out of the archive and repeats: now the check has to fail.
 
-It uses `nuxt generate`. A running server after `nuxt build` is not checked. `node scripts/check-pack.mjs vite` checks only one of the two.
+It uses `nuxt generate`. A running server after `nuxt build` is not checked. `node scripts/check-pack.mjs vite` checks only one of the three, the others are `oldest-vue` and `nuxt`.
+
+The versions of Vite and Nuxt there are not fixed on purpose: the package has to install into the projects that people create today.
 
 ## What the tests do not prove
 
@@ -177,7 +197,7 @@ Compatibility:
 
 - The names of props, events and old CSS classes do not change. New names are added next to them.
 - The branches `master` (1.x) and `vue3` (2.x) are frozen, but stay: some projects install from them.
-- `peerDependencies` has the oldest Vue on which all tests pass. `ci.yml` checks it.
+- `peerDependencies` has the oldest Vue on which all tests pass. `ci.yml` checks it, and `check:pack` checks the types and the build of an application with it.
 
 Values and `v-model`:
 
@@ -210,6 +230,7 @@ Size and package:
 ## Tools
 
 - TypeScript stays on 6 until `vue-tsc` works with 7. `dependabot.yml` skips the major version for this reason.
+- The actions in the workflows are fixed by the hash of the commit, with the version in a comment. Dependabot updates both. It does not see the version of npm in `release.yml`: that one is changed by hand.
 - The type of the component is written by hand (`VueDragResizeComponent` in `src/types.ts`). The generated `DefineComponent` does not fit Vue 3.3 and 3.4, and the component silently becomes `any` there.
 - `attw` reports any CSS in `exports`, so `style.css` is excluded in `lint:pkg`. `style.d.ts` lies next to it for TypeScript.
 - `publint` suggests `engines.node`. It is left out on purpose: the library runs in browsers.

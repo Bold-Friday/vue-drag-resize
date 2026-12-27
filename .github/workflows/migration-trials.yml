@@ -1,29 +1,21 @@
 # Builds somebody else's open project with this version of the library. Only by hand.
 #
 # It runs code that we have not written. So: read-only permissions, no secrets, no caches, no saved login.
+#
+# The library is taken from the branch or the tag that the workflow is started on. To compare two trials, start both on
+# the same tag: `gh workflow run migration-trials.yml --ref v3.0.0-rc.0 -f project=FusAIn`.
+#
+# A green run means that the project installs and builds. Nobody has opened its pages.
 name: Migration trial
 
 on:
   workflow_dispatch:
     inputs:
-      repository:
-        description: Address of the repository, https://github.com/owner/name
+      project:
+        description: The projects are described in this file
         required: true
-        type: string
-      commit:
-        description: Full hash of the commit
-        required: true
-        type: string
-      directory:
-        description: Folder of the package.json that has vue-drag-resize
-        required: true
-        default: .
-        type: string
-      build:
-        description: Build command, runs in that folder
-        required: true
-        default: npm run build
-        type: string
+        type: choice
+        options: [FusAIn, LacunaBot]
 
 permissions:
   contents: read
@@ -33,21 +25,30 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      # Only through variables: a value put straight into a script could change the script.
-      REPOSITORY: ${{ inputs.repository }}
-      COMMIT: ${{ inputs.commit }}
-      DIRECTORY: ${{ inputs.directory }}
-      BUILD: ${{ inputs.build }}
+      # Only through a variable: a value put straight into a script could change the script.
+      PROJECT: ${{ inputs.project }}
       COREPACK_ENABLE_DOWNLOAD_PROMPT: '0'
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           path: library
           persist-credentials: false
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: 24
           package-manager-cache: false
+
+      # The address, the full hash of the commit, the folder with the package.json that has vue-drag-resize, the command.
+      - name: Choose the project
+        run: |
+          case "$PROJECT" in
+            # 2.x, npm
+            FusAIn) set -- https://github.com/AMYyassine/FusAIn 281d29c1346e24e171c1987406201f70a561063a . 'npm run build' ;;
+            # 1.x, pnpm, a monorepo
+            LacunaBot) set -- https://github.com/LacunaHub/LacunaBot 34253c2f7c6d73c80bcd2516df49020c65104522 apps/web 'pnpm run build' ;;
+            *) echo "This project is not in the list"; exit 1 ;;
+          esac
+          printf '%s\n' "REPOSITORY=$1" "COMMIT=$2" "DIRECTORY=$3" "BUILD=$4" >> "$GITHUB_ENV"
 
       - name: Pack the library
         working-directory: library
@@ -59,41 +60,72 @@ jobs:
 
       - name: Get the project
         run: |
-          case "$REPOSITORY" in https://github.com/*) ;; *) echo "Only https://github.com/ addresses"; exit 1 ;; esac
           git init -q project
           git -C project fetch -q --depth 1 "$REPOSITORY" "$COMMIT"
           git -C project checkout -q FETCH_HEAD
+          test "$(git -C project rev-parse HEAD)" = "$COMMIT"
 
       - name: Replace the library
         run: |
           cd "project/$DIRECTORY"
-          node -e '
-            const fs = require("node:fs");
-            const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
-            const lists = [pkg.dependencies, pkg.devDependencies].filter((list) => list?.["vue-drag-resize"]);
-            if (!lists.length) throw new Error("vue-drag-resize is not in this package.json");
+          node <<'JS'
+            const fs = require('node:fs');
+            const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
+            const lists = [pkg.dependencies, pkg.devDependencies].filter((list) => list?.['vue-drag-resize']);
+            if (!lists.length) throw new Error('vue-drag-resize is not in this package.json');
             for (const list of lists) {
-              console.log("was", list["vue-drag-resize"]);
-              list["vue-drag-resize"] = `file:${process.env.RUNNER_TEMP}/vue-drag-resize.tgz`;
+              fs.appendFileSync(process.env.GITHUB_ENV, `BEFORE=${JSON.stringify(list['vue-drag-resize'])}\n`);
+              list['vue-drag-resize'] = `file:${process.env.RUNNER_TEMP}/vue-drag-resize.tgz`;
             }
-            fs.writeFileSync("package.json", JSON.stringify(pkg, null, 2));
-          '
-          # The second line from "Coming from a fork or from `vue-drag-resize/src`" in MIGRATION.md.
-          git grep -l 'vue-drag-resize/src/' -- . | xargs -r perl -pi -e 's#(["\x27])vue-drag-resize/src/[^"\x27]*\1#$1vue-drag-resize$1#'
-          git diff
+            fs.writeFileSync('package.json', JSON.stringify(pkg, null, 2));
+
+            // LacunaBot imports the source file of 1.x. The change is the one from "Coming from a fork or from
+            // `vue-drag-resize/src`" in MIGRATION.md. FusAIn needs no changes.
+            if (process.env.PROJECT === 'LacunaBot') {
+              const file = 'src/components/ImageEditor.vue';
+              const parts = fs.readFileSync(file, 'utf8').split(/(?<=from ["'])vue-drag-resize\/src\/components\/vue-drag-resize\.vue(?=["'])/);
+              if (parts.length !== 2) throw new Error(`${file}: expected 1 import to replace, found ${parts.length - 1}`);
+              fs.writeFileSync(file, parts.join('vue-drag-resize'));
+            }
+          JS
+          # `git grep` returns 1 when it has found nothing, and more than 1 when it has failed.
+          STATUS=0
+          git grep -n 'vue-drag-resize/src/' -- . || STATUS=$?
+          test "$STATUS" = 1 || { echo "Other imports from vue-drag-resize/src are left"; exit 1; }
 
       - name: Install
         run: |
           cd "project/$DIRECTORY"
           # The lock file may be higher: in the root of a monorepo.
-          until [ -f package-lock.json ] || [ -f yarn.lock ] || [ -f pnpm-lock.yaml ] || [ "$PWD" = "$GITHUB_WORKSPACE/project" ]; do cd ..; done
+          until [ -f package-lock.json ] || [ -f pnpm-lock.yaml ] || [ "$PWD" = "$GITHUB_WORKSPACE/project" ]; do cd ..; done
           if [ -f pnpm-lock.yaml ]; then corepack enable; pnpm install --ignore-scripts --no-frozen-lockfile
-          elif [ -f yarn.lock ]; then corepack enable; yarn install --ignore-scripts
           elif [ -f package-lock.json ]; then npm install --ignore-scripts
-          else echo "No lock file"; exit 1; fi
+          else echo "No lock file of npm or pnpm"; exit 1; fi
+
+      - name: The installed library is the packed one
+        run: |
+          EXPECTED=$(tar -xzOf "$RUNNER_TEMP/vue-drag-resize.tgz" package/package.json | node -p 'JSON.parse(require("node:fs").readFileSync(0, "utf8")).version')
+          cd "project/$DIRECTORY"
+          # Not a path in `node_modules`: in a monorepo it may be higher.
+          INSTALLED=$(node -p 'require(require.resolve("vue-drag-resize/package.json")).version')
+          echo "packed $EXPECTED, installed $INSTALLED"
+          echo "INSTALLED=$INSTALLED" >> "$GITHUB_ENV"
+          test "$INSTALLED" = "$EXPECTED"
 
       - name: Build
+        id: build
         run: |
           cd "project/$DIRECTORY"
-          node -p '"vue-drag-resize " + JSON.parse(require("node:fs").readFileSync("node_modules/vue-drag-resize/package.json", "utf8")).version'
           bash -c "$BUILD"
+
+      - name: Summary
+        if: always()
+        env:
+          RESULT: ${{ steps.build.outcome }}
+        run: |
+          {
+            echo "- library: $(git -C library rev-parse HEAD)"
+            echo "- project: $PROJECT $COMMIT"
+            echo "- vue-drag-resize before: ${BEFORE:-unknown}, after: ${INSTALLED:-not installed}"
+            echo "- build: $RESULT"
+          } >> "$GITHUB_STEP_SUMMARY"
