@@ -57,7 +57,7 @@ function setAll() {
         <VueDragResize :x="20" :y="10" :w="260" :h="170">
           <input v-model="text" data-test="input" placeholder="type here" />
           <button data-test="button" @click="clicks.button++">Button {{ clicks.button }}</button>
-          <p><a href="#link" data-test="link" @click="clicks.link++">Link {{ clicks.link }}</a></p>
+          <p><a href="#link" data-test="link" @click="clicks.link++">Link {{ clicks.link }}</a> <input data-test="checkbox" type="checkbox" /></p>
           <img
             data-test="picture"
             width="40"
@@ -101,6 +101,15 @@ function setAll() {
       <h2>auto size</h2>
       <div class="area" data-test="auto">
         <VueDragResize :x="150" :y="20" w="auto" h="auto" :minw="20" :minh="10">Size of the content</VueDragResize>
+      </div>
+    </section>
+
+    <section>
+      <h2>auto height in a low parent</h2>
+      <div class="area" data-test="low" style="height: 60px">
+        <VueDragResize :w="120" h="auto" :parentLimitation="true">
+          The parent is too low for this text, so the block is as high as the parent and the text goes on below it.
+        </VueDragResize>
       </div>
     </section>
 

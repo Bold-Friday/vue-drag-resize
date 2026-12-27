@@ -287,15 +287,15 @@ export interface DragResizeEmits {
    */
   'update:y': [value: number];
   /**
-   * New `w` for `v-model:w`. Whole pixels.
+   * New `w` for `v-model:w`. Whole pixels, or `'auto'` when Escape returns a block that had `w="auto"`.
    * @example v-model:w="width"
    */
-  'update:w': [value: number];
+  'update:w': [value: Size];
   /**
-   * New `h` for `v-model:h`. Whole pixels.
+   * New `h` for `v-model:h`. Whole pixels, or `'auto'` when Escape returns a block that had `h="auto"`.
    * @example v-model:h="height"
    */
-  'update:h': [value: number];
+  'update:h': [value: Size];
   /**
    * New state for `v-model:isActive`.
    * @example v-model:isActive="active"

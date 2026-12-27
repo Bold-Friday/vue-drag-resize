@@ -111,6 +111,16 @@ test('the limits follow the size of the parent', async ({ page }) => {
   expect(await boxIn(parent, block)).toEqual([260, 120, 100, 80]);
   await parent.evaluate((el) => (el.style.width = '200px'));
   await expect.poll(() => boxIn(parent, block)).toEqual([100, 120, 100, 80]);
+
+  // An auto height is limited too, and comes back when there is room.
+  const low = area(page, 'low');
+  const text = low.locator('.vdr');
+  expect(await boxIn(low, text)).toEqual([0, 0, 120, 60]);
+  await dragBy(page, text, 30, 30);
+  expect(await boxIn(low, text)).toEqual([30, 0, 120, 60]);
+  await low.evaluate((el) => (el.style.height = '400px'));
+  await expect.poll(async () => (await boxIn(low, text))[3]).toBeGreaterThan(80);
+  expect((await boxIn(low, text))[3]).toBeLessThan(400);
 });
 
 test('press areas of a 50 x 50 block do not overlap and leave the middle free; the page keeps its styles', async ({ page }) => {
@@ -124,6 +134,17 @@ test('press areas of a 50 x 50 block do not overlap and leave the middle free; t
     );
   });
   expect(hits).toEqual(['tl', 'tl', 'tl', 'tm', 'body', 'tm', 'mr']);
+
+  // Handles of 32 pixels do not fit: they are reduced to the distance between their centers.
+  const large = await inner.evaluate((el: HTMLElement) => {
+    el.style.setProperty('--vdr-handle-size', '32px');
+    const boxes = [...el.querySelectorAll('.vdr-stick')].map((stick) => stick.getBoundingClientRect());
+    const overlaps = boxes.filter((a, i) =>
+      boxes.some((b, j) => j > i && a.right > b.left && b.right > a.left && a.bottom > b.top && b.bottom > a.top),
+    );
+    return { sizes: [...new Set(boxes.flatMap(({ width, height }) => [width, height]))], overlaps: overlaps.length };
+  });
+  expect(large).toEqual({ sizes: [25], overlaps: 0 });
   const auto = area(page, 'auto').locator('.vdr');
   const before = await boxIn(area(page, 'auto'), auto);
   await dragBy(page, auto, 150, 0);
@@ -153,6 +174,10 @@ test.describe('touch', () => {
 
     await area(page, 'button').tap();
     await expect(area(page, 'button')).toHaveText('Button 1');
+    await area(page, 'link').tap();
+    await expect(area(page, 'link')).toHaveText('Link 1');
+    await area(page, 'checkbox').tap();
+    await expect(area(page, 'checkbox')).toBeChecked();
 
     const parent = area(page, 'handle');
     await parent.scrollIntoViewIfNeeded();

@@ -32,8 +32,9 @@
   --vdr-hit: 24px;
   --vdr-out-x: 0;
   --vdr-out-y: 0;
-  --vdr-w: calc(var(--vdr-handle-size, 8px) / var(--vdr-scale-x, 1));
-  --vdr-h: calc(var(--vdr-handle-size, 8px) / var(--vdr-scale-y, 1));
+  /* A large handle is reduced on a small block, down to 8 pixels, so that it does not cover the next one. */
+  --vdr-w: min(var(--vdr-handle-size, 8px) / var(--vdr-scale-x, 1), max(8px / var(--vdr-scale-x, 1), var(--vdr-gap-x, 100vw)));
+  --vdr-h: min(var(--vdr-handle-size, 8px) / var(--vdr-scale-y, 1), max(8px / var(--vdr-scale-y, 1), var(--vdr-gap-y, 100vh)));
   position: absolute;
   box-sizing: border-box;
   width: var(--vdr-w);

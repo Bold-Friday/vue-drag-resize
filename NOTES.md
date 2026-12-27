@@ -142,7 +142,7 @@ vue 3.5.48, vite 8.4.6 (rolldown 1.6.0), vitest 5.1.2, @vitejs/plugin-vue 6.1.2,
 ## Нижняя граница Vue
 
 Все тесты прогнаны на Vue 3.4.0 и 3.3.0 (компилятор и среда той же версии), отдельно на исходниках и на собранном
-`dist/index.js`: все 237 проходят в каждом из четырёх прогонов (версия среды проверена отдельным тестом), правок кода не понадобилось. Типы проверены на пробном
+`dist/index.js`: все 266 проходят в каждом из четырёх прогонов (версия среды проверена отдельным тестом), правок кода не понадобилось. Типы проверены на пробном
 проекте с этими версиями. В `peerDependencies` записано `^3.3.0`.
 
 ## Проверка на старом коде
@@ -161,11 +161,13 @@ happy-dom не считает раскладку. В `tests/setup.ts` подме
 
 В настоящем Chrome (10 проверок, `npm run test:browser`, браузеры не скачивались) проверены: перетаскивание без
 выделения текста, размер за ручку и зона нажатия, поле ввода, кнопка, ссылка, картинка, клавиатура и объявление, Escape,
-родитель с `ResizeObserver`, зоны блока 50×50, размер `auto`, касание (через команды отладки Chrome).
+родитель с `ResizeObserver`, высота `auto` в низком родителе, зоны блока 50×50 и ручки по 32 пикселя на нём, размер `auto`,
+касание: блок, прокрутка, кнопка, ссылка, флажок (через команды отладки Chrome).
 
 **Не проверено и требует рук:**
 
-- Safari на iPhone и Chrome на Android на настоящем устройстве: прокрутка, долгое нажатие, зона 44 пикселя;
+- Safari на iPhone и Chrome на Android на настоящем устройстве: прокрутка, долгое нажатие, зона 44 пикселя, нажатие пальцем
+  на флажок и ссылку (#67, #73: в Chrome проверено касанием через команды отладки, на телефоне нет);
 - Safari и Firefox на компьютере: захват указателя, гашение клика после перетаскивания, запрет выделения;
 - экранные чтецы (VoiceOver, NVDA). NVDA в режиме чтения может забирать стрелки себе;
 - перо;
@@ -178,6 +180,7 @@ happy-dom не считает раскладку. В `tests/setup.ts` подме
    (отданное нами или полученное от него), и сравнивает с ним. При 10 → 20 → 10 блок возвращается на 10; при 10,4
    внутри и вернувшихся 10 не дёргается. Отличие от буквы: если само приложение задало 10,4, а потом 10, это
    считается изменением.
+   Проверка Астры предлагала и здесь сохранять 10,4 (R08); решено оставить: явная команда приложения главнее.
 2. **`v-model` главнее.** Если привязан и `x`, и `update:x`, а приложение не сохранило новое число, после жеста блок
    вернётся к значению пропа. Так же работает `defineModel()` в самом Vue. Без этого не закрыть #99 и #49.
 3. **`touch-action` тела** не ставится ещё в одном случае: `preventActiveBehavior` и блок неактивен. Тащить его нельзя.
@@ -204,6 +207,10 @@ happy-dom не считает раскладку. В `tests/setup.ts` подме
 
 ## Известные ограничения
 
+- Правка из кода во время жеста отличается от ответа на наше событие так: приложение уже получило наше последнее число и
+  после этого поставило другое. Если приложение ограничивает координату не в самом обработчике, а позже (например, в
+  `watch` с `flush: 'post'`), его ответ выглядит как отдельная правка и после жеста победит.
+- На блоке меньше 16 пикселей ручки всё равно перекрываются: меньше 8 пикселей они не становятся.
 - Угловая ручка заходит на 12 пикселей внутрь. Если поле ввода стоит вплотную к углу активного блока и выделение текста
   мышью заканчивается на этой зоне, Chrome сбрасывает выделение. Помогает отступ внутри блока.
 - В `LICENSE` указан Maurizio Bonani, а не автор из `package.json`. Файл не трогал.
@@ -212,24 +219,19 @@ happy-dom не считает раскладку. В `tests/setup.ts` подме
 
 | Файл | Обычный | gzip |
 |---|---:|---:|
-| `dist/index.js` (ES-модуль) | 21,2 КБ | 7,5 КБ |
-| `dist/index.cjs` | 17,0 КБ | 6,6 КБ |
-| `dist/index.global.js` | 16,8 КБ | 6,6 КБ |
-| `dist/style.css` | 3,1 КБ | 1,1 КБ |
+| `dist/index.js` (ES-модуль) | 21,9 КБ | 7,8 КБ |
+| `dist/index.cjs` | 17,4 КБ | 6,9 КБ |
+| `dist/index.global.js` | 17,3 КБ | 6,8 КБ |
+| `dist/style.css` | 3,3 КБ | 1,2 КБ |
 
 Стили уже внутри JavaScript; `style.css` нужен для сервера и строгой CSP.
 
 ## Вывод последнего прогона
 
-После этапа документации (27.12.2026): `npm test` 10 файлов, 367 тестов; те же 367 проходят на Vue 3.3.0 (пакет собран
-текущей версией, как в задании `oldest-vue` в `ci.yml`); `npm run test:browser` 10 из 10; `node demo/check.mjs` 11 из 11.
-Ниже вывод после этапа ядра.
+Ниже вывод после правок по проверке Астры (её сценарии лежат в `tests/review.test.ts`), до слияния с документацией.
+Итог после слияния записан в разделе «Перед выпуском».
 
 ```
-### npm run typecheck
-> vue-drag-resize@3.0.0-rc.0 typecheck
-> vue-tsc --noEmit
-exit 0
 ### npm test
 > vue-drag-resize@3.0.0-rc.0 pretest
 > npm run build
@@ -238,27 +240,31 @@ exit 0
 vite v8.4.6 building client environment for production...
 ✓ 8 modules transformed.
 dist/style.d.ts   0.01 kB
-dist/style.css    3.09 kB │ gzip: 1.10 kB
-dist/index.js    21.16 kB │ gzip: 7.57 kB
+dist/style.css    3.32 kB │ gzip: 1.16 kB
+dist/index.js    21.92 kB │ gzip: 7.78 kB
 ✓ 8 modules transformed.
 dist/style.d.ts   0.01 kB
-dist/style.css    3.09 kB │ gzip: 1.10 kB
-dist/index.cjs   16.97 kB │ gzip: 6.71 kB
-✓ built in 67ms
+dist/style.css    3.32 kB │ gzip: 1.16 kB
+dist/index.cjs   17.39 kB │ gzip: 6.87 kB
+✓ built in 69ms
 vite v8.4.6 building client environment for global...
 ✓ 8 modules transformed.
-dist/index.global.js  16.83 kB │ gzip: 6.63 kB
-✓ built in 55ms
-<DIR>/index.d.ts  chunk │ size: 13.64 kB
-<DIR>/index.d.cts  chunk │ size: 13.64 kB
-✔ rolldown v1.6.0 Finished in 305.93 ms
+dist/index.global.js  17.25 kB │ gzip: 6.80 kB
+✓ built in 57ms
+<DIR>/index.d.ts  chunk │ size: 13.75 kB
+<DIR>/index.d.cts  chunk │ size: 13.75 kB
+✔ rolldown v1.6.0 Finished in 457.33 ms
 > vue-drag-resize@3.0.0-rc.0 test
 > vitest run
- RUN  v5.1.2 /private/tmp/claude-501/s/161037168503/scratchpad/repo
- Test Files  8 passed (8)
-      Tests  237 passed (237)
-   Start at  04:04:01
-   Duration  771ms (tests 41%, environment 37%, setup 13%, transform 7%, import 1%, worker 1%)
+ Test Files  9 passed (9)
+      Tests  266 passed (266)
+   Start at  04:23:20
+   Duration  846ms (tests 41%, environment 36%, setup 13%, transform 7%, import 3%, worker 1%)
+exit 0
+### npm run typecheck
+> vue-drag-resize@3.0.0-rc.0 typecheck
+> vue-tsc --noEmit
+exit 0
 ### npm run lint:pkg
 > vue-drag-resize@3.0.0-rc.0 lint:pkg
 > publint --strict && attw --pack . --exclude-entrypoints style.css
@@ -285,43 +291,20 @@ Build tools:
 │ bundler           │ 🟢                │ 🟢 (JSON)                      │
 └───────────────────┴───────────────────┴────────────────────────────────┘
 exit 0
-### npm pack --dry-run
-npm notice
-npm notice 📦  vue-drag-resize@3.0.0-rc.0
-npm notice Tarball Contents
-npm notice 1.1kB LICENSE
-npm notice 12.7kB README.md
-npm notice 17.0kB dist/index.cjs
-npm notice 13.6kB dist/index.d.cts
-npm notice 13.6kB dist/index.d.ts
-npm notice 16.8kB dist/index.global.js
-npm notice 21.2kB dist/index.js
-npm notice 3.1kB dist/style.css
-npm notice 11B dist/style.d.ts
-npm notice 2.2kB package.json
-npm notice Tarball Details
-npm notice name: vue-drag-resize
-npm notice version: 3.0.0-rc.0
-npm notice filename: vue-drag-resize-3.0.0-rc.0.tgz
-npm notice package size: 32.3 kB
-npm notice unpacked size: 101.4 kB
-npm notice shasum: acb9a404d97b33d3daca51808024d289a179ba42
-npm notice integrity: sha512-2DoV+xwKYlzph[...]VHUqoScqlEg5w==
-npm notice total files: 10
-npm notice
-vue-drag-resize-3.0.0-rc.0.tgz
+### npm run test:browser
 > vue-drag-resize@3.0.0-rc.0 test:browser
 > playwright test
 Running 10 tests using 1 worker
-  ✓   1 tests/browser/playground.spec.ts:24:1 › drags a block by its text, without selecting it (331ms)
-  ✓   2 tests/browser/playground.spec.ts:32:1 › resizes by a handle, 10 pixels away from its center (393ms)
-  ✓   3 tests/browser/playground.spec.ts:43:1 › a field takes focus and text, and its text can be selected with the mouse (299ms)
-  ✓   4 tests/browser/playground.spec.ts:59:1 › a button is clicked without a movement and is not clicked after a drag (313ms)
-  ✓   5 tests/browser/playground.spec.ts:70:1 › a block can be dragged by a link and by a picture (389ms)
-  ✓   6 tests/browser/playground.spec.ts:81:1 › keyboard: Tab, arrows, resizing on a handle, Escape, announcement (928ms)
-  ✓   7 tests/browser/playground.spec.ts:97:1 › Escape in the middle of a drag returns the block (250ms)
-  ✓   8 tests/browser/playground.spec.ts:107:1 › the limits follow the size of the parent (367ms)
-  ✓   9 tests/browser/playground.spec.ts:116:1 › press areas of a 50 x 50 block do not overlap and leave the middle free; the page keeps its styles (270ms)
-  ✓  10 tests/browser/playground.spec.ts:136:3 › touch › a finger drags a block, scrolls the page over the body of a block with dragHandle, and taps a button (1.1s)
-  10 passed (6.6s)
+  ✓   1 tests/browser/playground.spec.ts:24:1 › drags a block by its text, without selecting it (338ms)
+  ✓   2 tests/browser/playground.spec.ts:32:1 › resizes by a handle, 10 pixels away from its center (351ms)
+  ✓   3 tests/browser/playground.spec.ts:43:1 › a field takes focus and text, and its text can be selected with the mouse (359ms)
+  ✓   4 tests/browser/playground.spec.ts:59:1 › a button is clicked without a movement and is not clicked after a drag (316ms)
+  ✓   5 tests/browser/playground.spec.ts:70:1 › a block can be dragged by a link and by a picture (384ms)
+  ✓   6 tests/browser/playground.spec.ts:81:1 › keyboard: Tab, arrows, resizing on a handle, Escape, announcement (963ms)
+  ✓   7 tests/browser/playground.spec.ts:97:1 › Escape in the middle of a drag returns the block (233ms)
+  ✓   8 tests/browser/playground.spec.ts:107:1 › the limits follow the size of the parent (561ms)
+  ✓   9 tests/browser/playground.spec.ts:126:1 › press areas of a 50 x 50 block do not overlap and leave the middle free; the page keeps its styles (304ms)
+  ✓  10 tests/browser/playground.spec.ts:157:3 › touch › a finger drags a block, scrolls the page over the body of a block with dragHandle, and taps a button (1.2s)
+  10 passed (36.0s)
+exit 0
 ```

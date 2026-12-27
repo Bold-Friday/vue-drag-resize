@@ -81,7 +81,7 @@ If you wrote your own `declare module 'vue-drag-resize'`, delete it: it hides th
 - `minw`, `minh`, `maxw`, `maxh` and the grid limit only the user. Your code may set a smaller size or a position between the grid lines.
 - With `parentLimitation` the values from code, including the first ones, are brought inside the parent: a block that is too large is reduced, then moved inside. `update:x` and the other `update:` events tell you the new values.
 - When the parent changes its size, a block with `parentLimitation` moves inside the new limits, and returns when there is room again.
-- Props changed during a gesture wait until it ends.
+- `x`, `y`, `w` and `h` changed by your code during a gesture wait until it ends and then win over its result, also after Escape. A new limit (`parentLimitation`, the size of the parent) applies at once, without one more `dragging` or `resizing`.
 - With `v-model:x` (or `:x` together with `@update:x`) your value is the final one. If you do not store the new value, the block returns after the gesture. Without `@update:x` the block stays where the user has put it, as before.
 
 ### Press, click and drag
@@ -112,6 +112,8 @@ If you wrote your own `declare module 'vue-drag-resize'`, delete it: it hides th
 - A block that is already smaller than `minw` or `minh` keeps its size until the user makes it larger.
 - `gridX="0"` or `gridY="0"` turns the grid off along that axis.
 - `w="auto"` and `h="auto"` follow the content until the user resizes that side. In 1.5.4 the size stayed `auto` forever and could not be changed; in 2.x it was measured once.
+- With `parentLimitation` an `auto` side is never larger than the parent. Content that does not fit goes on outside the block; to scroll it, add `overflow: auto` to `.vdr-content` in your CSS.
+- `update:w` and `update:h` may carry `'auto'`: when Escape or `cancel()` returns a block that had this size.
 
 ### Markup and styles
 
@@ -123,12 +125,13 @@ If you wrote your own `declare module 'vue-drag-resize'`, delete it: it hides th
   ```
 
   To use only your own styles, set `--vdr-css: 1` on `:root`.
-- The size and position of the handles come from CSS, not from inline styles. Use `stickSize` or `--vdr-handle-size` to change the size.
+- The size and position of the handles come from CSS, not from inline styles. Use `stickSize` or `--vdr-handle-size` to change the size. On a small block large handles are reduced to the distance between them, down to 8 pixels, so that they do not cover each other.
 - The rule for `.content-container` no longer applies to elements of your page with the same class.
 
 ### Package
 
 - `dist/index.js` is an ES module. `require('vue-drag-resize')` gets `dist/index.cjs`; the component is in `.default` or `.VueDragResize`.
 - The types are included.
+- `dragHandle` and `dragCancel` are `undefined` by default. In 2.x it was `null`; both mean "not set".
 - Through a template ref only `moveTo()`, `resizeTo()` and `cancel()` are available. Internal fields such as `left` or `width` are not: listen to the events or use `v-model`.
 - Vue no longer warns about a wrong number, such as a negative `gridX`. TypeScript reports wrong types.

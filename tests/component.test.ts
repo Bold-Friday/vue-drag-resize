@@ -218,6 +218,22 @@ describe('v-model', () => {
     expect(box()[1]).toBe(50);
   });
 
+  it('a limit of the page during a drag is not mistaken for a change of its own', async () => {
+    const { el, props, box } = mountBlock({ x: 0 });
+    props['onUpdate:x'] = (x: number) => (props.x = Math.min(100, x));
+    await nextTick();
+    pointer(el, 'pointerdown', 0, 0);
+    for (const x of [80, 150, 50]) {
+      pointer(el, 'pointermove', x, 0);
+      await nextTick();
+      expect(box()[0]).toBe(x);
+    }
+    pointer(el, 'pointerup', 50, 0);
+    await nextTick();
+    await nextTick();
+    expect([box()[0], props.x]).toEqual([50, 50]);
+  });
+
   it('the page may undo a drag in dragstop (#49)', async () => {
     const { el, props, box } = mountBlock({ x: 10 });
     models(props, 'x');
@@ -317,6 +333,24 @@ describe('new props and methods', () => {
     el.querySelector('button')!.click();
     expect(onClick).not.toHaveBeenCalled();
     expect(sent('resizestop')).toHaveLength(1);
+  });
+
+  it('the click after a drag is swallowed around the block too, but not after the pointer is pressed again', async () => {
+    const { el, vm, wrapper } = mountBlock();
+    const parent = wrapper.get('.parent').element;
+    const clickOn = (target: Element) => target.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    pointer(el, 'pointerdown', 0, 0);
+    pointer(el, 'pointermove', 30, 0);
+    pointer(document.body, 'pointerup', 30, 0);
+    expect(clickOn(parent)).toBe(false);
+
+    await new Promise((resolve) => setTimeout(resolve));
+    pointer(el, 'pointerdown', 0, 0);
+    pointer(el, 'pointermove', 30, 0);
+    vm.cancel(); // and the release is lost
+    pointer(parent, 'pointerdown', 0, 0);
+    pointer(parent, 'pointerup', 0, 0);
+    expect(clickOn(parent)).toBe(true);
   });
 
   it('classes show the current gesture', async () => {

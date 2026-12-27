@@ -17,7 +17,7 @@ import {
   type Ref,
 } from 'vue';
 import { fitRect, handleGaps, moveRect, resizeRect, sideX, sideY, type Bounds, type Grid, type Rect } from './geometry';
-import type { DragResizeEmits, DragResizeMethods, DragResizeProps, DragResizeRect, GestureEvent, Handle } from './types';
+import type { DragResizeEmits, DragResizeMethods, DragResizeProps, DragResizeRect, GestureEvent, Handle, Size } from './types';
 
 export const ALL_HANDLES: Handle[] = ['tl', 'tm', 'tr', 'mr', 'br', 'bm', 'bl', 'ml'];
 
@@ -123,7 +123,7 @@ function pointOf(event: PointerEvent): Point {
   return { x: event.clientX + (event.view ?? window).scrollX, y: event.clientY + (event.view ?? window).scrollY };
 }
 
-/** A state to return to. */
+/** Position and size, and which sides take the size of the content. */
 interface Snapshot {
   rect: Rect;
   auto: { w: boolean; h: boolean };
@@ -133,15 +133,15 @@ interface Gesture {
   kind: 'drag' | 'resize';
   /** False between the press and the moment the pointer has moved far enough. */
   started: boolean;
-  start: Rect;
-  startAuto: { w: boolean; h: boolean };
+  start: Snapshot;
   handle?: Handle;
+  /** Shift since the start, in the parent's own coordinates. */
+  dx: number;
+  dy: number;
+  /** The keyboard changes only one direction. */
+  direction?: 'x' | 'y';
   /** Missing for keyboard gestures. */
   pointer?: Point & { id: number; target: Element };
-  /** The last step, to repeat it when the limits change. */
-  last?: Point & { event: PointerEvent };
-  /** Removes the document listeners of this gesture. */
-  listeners: AbortController;
 }
 
 // --- All blocks of a document share one listener for presses outside -------------------------------------------------
@@ -153,6 +153,12 @@ interface Block {
 
 const blocksOf = new WeakMap<Document, Set<Block>>();
 const blockElements = new WeakSet<EventTarget>();
+
+function closestBlock(el: Element): Element | null {
+  let node: Element | null = el;
+  while (node && !blockElements.has(node)) node = node.parentElement;
+  return node;
+}
 
 /** Deactivates every block that the event did not go through. */
 function deselectOthers(doc: Document, event: Event) {
@@ -182,31 +188,46 @@ function register(block: Block): () => void {
 
 // --- Page-wide effects of a gesture ----------------------------------------------------------------------------------
 
-let selectionLocks = 0;
+/** Changes an inline style. The returned function puts the old value back, unless the page has changed it since. */
+function overrideStyle({ style }: HTMLElement, name: string, value: string): () => void {
+  const before = style.getPropertyValue(name);
+  const priority = style.getPropertyPriority(name);
+  style.setProperty(name, value);
+  return () => {
+    if (style.getPropertyValue(name) === value) style.setProperty(name, before, priority);
+  };
+}
+
+const selectionLocks = new WeakMap<Document, { count: number; undo: (() => void)[] }>();
 
 /** Turns text selection off during a gesture. Counts, because two fingers can drag two blocks. */
 function lockSelection(doc: Document): () => void {
-  const { style } = doc.documentElement;
-  if (selectionLocks++ === 0) {
-    style.setProperty('user-select', 'none');
-    style.setProperty('-webkit-user-select', 'none');
+  const lock = selectionLocks.get(doc) ?? { count: 0, undo: [] };
+  selectionLocks.set(doc, lock);
+  if (lock.count++ === 0) {
+    lock.undo = ['user-select', '-webkit-user-select'].map((name) => overrideStyle(doc.documentElement, name, 'none'));
     // The browser may have started a selection before the pointer passed the threshold.
     doc.getSelection()?.removeAllRanges();
   }
   return () => {
-    if (--selectionLocks > 0) return;
-    style.removeProperty('user-select');
-    style.removeProperty('-webkit-user-select');
+    // In reverse order: in some browsers the second name is an alias of the first.
+    if (--lock.count === 0) lock.undo.reverse().forEach((undo) => undo());
   };
 }
 
-/** Swallows the click that the browser sends right after the pointer is released. */
-function swallowNextClick(doc: Document) {
+/**
+ * Swallows the click that the browser sends right after the pointer is released. Its target is inside the block, or around it
+ * if the pointer was released outside. Any other click has nothing to do with the gesture.
+ */
+function swallowNextClick(block: Element) {
+  const doc = block.ownerDocument;
   const swallow = (event: Event) => {
+    if (!event.composedPath().includes(block) && !(event.target as Node).contains(block)) return;
     event.preventDefault();
     event.stopPropagation();
+    doc.removeEventListener('click', swallow, true);
   };
-  doc.addEventListener('click', swallow, { capture: true, once: true });
+  doc.addEventListener('click', swallow, true);
   setTimeout(() => doc.removeEventListener('click', swallow, true));
 }
 
@@ -256,14 +277,16 @@ export function useDragResize(
   const rect = shallowRef<Rect>({ x: 0, y: 0, w: 0, h: 0 });
   /** What was asked for by the props or the user, before it was fitted into the parent. */
   let wanted: Rect = rect.value;
-  /** The last value the owner knows for each side: either the owner gave it to us or we sent it. */
+  /** The last value the owner has for each side: either the owner gave it to us or we sent it. */
   const known: Record<Side, number | 'auto'> = { x: 0, y: 0, w: 0, h: 0 };
 
   let gesture: Gesture | null = null;
   let unlockSelection: (() => void) | null = null;
-  /** Props that changed during the gesture. */
-  const changedInGesture = new Set<Side>();
-  let parentSize = { w: 0, h: 0 };
+  /** Values that the owner has set during the gesture on its own. They win over the result of the gesture. */
+  let edits: Partial<Record<Side, number | 'auto'>> = {};
+  /** Sides for which the owner has answered our update with another value during the gesture. */
+  const answered = new Set<Side>();
+  const parentSize = shallowRef({ w: 0, h: 0 });
 
   function outerRect(): DragResizeRect {
     const { x, y, w, h } = rect.value;
@@ -271,38 +294,36 @@ export function useDragResize(
     return { left: Math.round(x) + 0, top: Math.round(y) + 0, width: Math.round(w) + 0, height: Math.round(h) + 0 };
   }
 
-  /** Takes one side from the props. Returns false if the value is not usable. */
-  function takeProp(side: Side): boolean {
-    const value = sideProp(side);
-    if (Number.isNaN(value)) return false;
+  function snapshot(): Snapshot {
+    return { rect: rect.value, auto: { ...auto } };
+  }
+
+  /** The only place that tells a new value from our own one coming back. Taking the latter would lose the fraction. */
+  function isNews(side: Side, value: number | 'auto'): boolean {
+    return value !== known[side] && !Number.isNaN(value);
+  }
+
+  function take(side: Side, value: number | 'auto') {
     if (side === 'w' || side === 'h') auto[side] = value === 'auto';
     if (value !== 'auto') wanted = { ...wanted, [side]: value };
+  }
+
+  function accept(side: Side, value: number | 'auto') {
     known[side] = value;
-    return true;
+    take(side, value);
   }
 
-  SIDES.forEach(takeProp);
+  for (const side of SIDES) {
+    const value = sideProp(side);
+    if (!Number.isNaN(value)) accept(side, value);
+  }
   rect.value = wanted;
-
-  /** Shows a new rectangle and tells `v-model` about every side whose whole-pixel value is new to it. */
-  function commit(next: Rect) {
-    rect.value = next;
-    for (const side of SIDES) {
-      if (rect.value !== next) return; // a listener has changed the block again
-      if ((side === 'w' || side === 'h') && auto[side]) continue;
-      if (next[side] === known[side]) continue;
-      const value = Math.round(next[side]) + 0;
-      if (value === known[side]) continue;
-      known[side] = value;
-      emit(`update:${side}`, value);
-    }
-  }
 
   function bounds(): Bounds {
     const limited = opt('parentLimitation');
     // A parent without a size is hidden or not laid out yet: there is nothing to limit by.
-    const w = opt('parentW') || parentSize.w;
-    const h = opt('parentH') || parentSize.h;
+    const w = opt('parentW') || parentSize.value.w;
+    const h = opt('parentH') || parentSize.value.h;
     return { w: limited && w > 0 ? w : Infinity, h: limited && h > 0 ? h : Infinity };
   }
 
@@ -310,38 +331,44 @@ export function useDragResize(
     return opt('snapToGrid') ? { x: opt('gridX'), y: opt('gridY') } : { x: 0, y: 0 };
   }
 
-  /** Shows what was asked for, fitted into the parent. */
+  function fit(value: Rect): Rect {
+    return fitRect(value, bounds(), opt('aspectRatio') && !auto.w && !auto.h);
+  }
+
+  /** Shows what was asked for, fitted into the parent, and tells `v-model` about every side that is new to it. */
   function settle() {
-    commit(fitRect(wanted, bounds(), { keepRatio: opt('aspectRatio'), fixedW: auto.w, fixedH: auto.h }));
+    const next = fit(wanted);
+    rect.value = next;
+    for (const side of SIDES) {
+      if (rect.value !== next) return; // a listener has changed the block again
+      const isAuto = (side === 'w' || side === 'h') && auto[side];
+      const value = isAuto ? 'auto' : Math.round(next[side]) + 0;
+      if (value === known[side] || (!isAuto && next[side] === known[side])) continue;
+      known[side] = value;
+      (emit as (event: string, value: Size) => void)(`update:${side}`, value);
+    }
+  }
+
+  function show(next: Snapshot, changes: typeof edits = {}) {
+    wanted = next.rect;
+    Object.assign(auto, next.auto);
+    for (const side of SIDES) if (side in changes) take(side, changes[side]!);
+    settle();
   }
 
   /** The limits have changed: apply them now, even in the middle of a gesture. */
   function applyLimits() {
-    if (gesture?.started && gesture.last) track(gesture, gesture.last);
+    if (gesture?.started) show(preview(gesture));
     else settle();
-  }
-
-  // --- Measuring ------------------------------------------------------------------------------------------------------
-
-  function measureContent() {
-    const el = content.value;
-    if (!el || (!auto.w && !auto.h)) return;
-    const { w, h } = rect.value;
-    const size = { w: auto.w ? el.offsetWidth : w, h: auto.h ? el.offsetHeight : h };
-    if (size.w === w && size.h === h) return;
-    rect.value = { ...rect.value, ...size };
-    if (auto.w) wanted = { ...wanted, w: size.w };
-    if (auto.h) wanted = { ...wanted, h: size.h };
   }
 
   function onLayoutChange() {
     const parent = root.value?.parentElement;
-    const size = { w: parent?.clientWidth ?? 0, h: parent?.clientHeight ?? 0 };
-    const parentChanged = size.w !== parentSize.w || size.h !== parentSize.h;
-    parentSize = size;
-    measureContent();
-    // Resizing also changes the content. That must not repeat the step.
-    if (parentChanged || !gesture?.started) applyLimits();
+    const el = content.value;
+    parentSize.value = { w: parent?.clientWidth ?? 0, h: parent?.clientHeight ?? 0 };
+    if (el && auto.w) wanted = { ...wanted, w: el.offsetWidth };
+    if (el && auto.h) wanted = { ...wanted, h: el.offsetHeight };
+    applyLimits();
   }
 
   // --- Props ----------------------------------------------------------------------------------------------------------
@@ -365,10 +392,17 @@ export function useDragResize(
     (now, before) => {
       let taken = false;
       SIDES.forEach((side, i) => {
-        if (Object.is(now[i], before[i])) return;
-        if (gesture?.started) changedInGesture.add(side);
-        // A value equal to the last one we sent is our own event coming back. Taking it would lose the fraction.
-        else if (now[i] !== known[side] && takeProp(side)) taken = true;
+        const value = now[i]!;
+        if (Object.is(value, before[i]) || !isNews(side, value)) return;
+        if (!gesture?.started) {
+          accept(side, value);
+          taken = true;
+        } else if (before[i] === known[side]) {
+          edits[side] = known[side] = value;
+        } else {
+          // The owner did not have our last value yet, so this is the answer to it.
+          answered.add(side);
+        }
       });
       if (taken) showProps();
     },
@@ -378,14 +412,15 @@ export function useDragResize(
   function takeOwnersAnswer() {
     if (gesture?.started) return;
     for (const side of SIDES) {
-      if ((changedInGesture.has(side) || isControlled(side)) && sideProp(side) !== known[side]) takeProp(side);
+      const value = sideProp(side);
+      if ((answered.has(side) || isControlled(side)) && isNews(side, value)) accept(side, value);
     }
-    changedInGesture.clear();
+    answered.clear();
     showProps();
   }
 
   watch(
-    () => [opt('parentLimitation'), opt('parentW'), opt('parentH')] as const,
+    () => [opt('parentLimitation'), opt('parentW'), opt('parentH'), opt('aspectRatio')] as const,
     ([limited], [wasLimited]) => {
       // When the limit is lifted, the block stays where it is seen now.
       if (wasLimited && !limited) wanted = rect.value;
@@ -420,33 +455,37 @@ export function useDragResize(
 
   // --- Gestures: one life cycle for pointer and keyboard --------------------------------------------------------------
 
-  function createGesture(init: Pick<Gesture, 'kind' | 'handle' | 'pointer'>): Gesture {
-    return { ...init, started: false, start: rect.value, startAuto: { ...auto }, listeners: new AbortController() };
+  function createGesture(init: Omit<Gesture, 'started' | 'start'>): Gesture {
+    return { ...init, started: false, start: snapshot() };
   }
 
-  /** Where the block would be after a move or a resize by `dx`, `dy`. The keyboard changes only one `direction`. */
-  function preview(g: Gesture, dx: number, dy: number, direction?: 'x' | 'y'): Rect {
-    if (g.kind === 'drag') {
-      return moveRect(g.start, dx, dy, { axis: direction ?? opt('axis'), grid: grid(), bounds: bounds() });
-    }
-    return resizeRect(g.start, g.handle!, dx, dy, {
-      minW: opt('minw'),
-      minH: opt('minh'),
-      maxW: opt('maxw'),
-      maxH: opt('maxh'),
-      grid: grid(),
-      bounds: bounds(),
-      keepRatio: opt('aspectRatio'),
-      lead: direction,
-    });
+  /** Where the gesture has brought the block, within the current limits. */
+  function preview(g: Gesture): Snapshot {
+    // The size of an `auto` side may have changed together with the content.
+    const { w, h } = wanted;
+    const from = fit({ ...g.start.rect, ...(auto.w && { w }), ...(auto.h && { h }) });
+    const limits = { grid: grid(), bounds: bounds() };
+    const next =
+      g.kind === 'drag'
+        ? moveRect(from, g.dx, g.dy, { ...limits, axis: g.direction ?? opt('axis') })
+        : resizeRect(from, g.handle!, g.dx, g.dy, {
+            ...limits,
+            minW: opt('minw'),
+            minH: opt('minh'),
+            maxW: opt('maxw'),
+            maxH: opt('maxh'),
+            keepRatio: opt('aspectRatio'),
+            lead: g.direction,
+          });
+    // A side that the user has resized is not `auto` any more. The other one keeps following the content.
+    return { rect: next, auto: { w: auto.w && next.w === from.w, h: auto.h && next.h === from.h } };
   }
 
   function begin(g: Gesture, event: GestureEvent) {
-    measureContent();
     g.started = true;
-    g.start = rect.value;
-    g.startAuto = { ...auto };
-    changedInGesture.clear();
+    g.start = snapshot();
+    edits = {};
+    answered.clear();
     if (g.kind === 'drag') isDragging.value = true;
     else isResizing.value = true;
     if (g.pointer) {
@@ -463,72 +502,43 @@ export function useDragResize(
     else emit('resizestart', outerRect(), event);
   }
 
-  function change(g: Gesture, next: Rect, event: GestureEvent) {
-    // A side that the user has resized is not `auto` any more. The other one keeps following the content.
-    if (next.w !== g.start.w) auto.w = false;
-    if (next.h !== g.start.h) auto.h = false;
-    if (auto.w) next.w = rect.value.w;
-    if (auto.h) next.h = rect.value.h;
-    wanted = next;
-    commit(next);
+  function change(g: Gesture, next: Snapshot, event: GestureEvent) {
+    show(next);
     if (gesture !== g) return; // a listener has cancelled the gesture
     if (g.kind === 'drag') emit('dragging', outerRect(), event);
     else emit('resizing', outerRect(), event);
   }
 
-  function release(g: Gesture) {
+  function release() {
     gesture = null;
-    g.listeners.abort();
     isDragging.value = false;
     isResizing.value = false;
     unlockSelection?.();
     unlockSelection = null;
   }
 
-  function sendStop(g: Gesture, event?: GestureEvent) {
+  function end(g: Gesture, result: Snapshot, event?: GestureEvent) {
+    release();
+    if (!g.started) return;
+    if (g.pointer) escapeTo = null;
+    show(result, edits);
     if (g.kind === 'drag') emit('dragstop', outerRect(), event);
     else emit('resizestop', outerRect(), event);
     void nextTick(takeOwnersAnswer);
   }
 
   function finish(event: GestureEvent) {
-    const g = gesture;
-    if (!g) return;
-    release(g);
-    if (!g.started) return;
-    if (g.pointer) {
-      swallowNextClick(g.pointer.target.ownerDocument);
-      escapeTo = snapshot();
-    }
-    sendStop(g, event);
-  }
-
-  function restoreAuto(was: Snapshot['auto']) {
-    for (const side of ['w', 'h'] as const) {
-      // `v-model` has already received a number, so it gets the old size as a number too.
-      auto[side] = was[side] && !isControlled(side);
-      if (auto[side]) known[side] = 'auto';
-    }
+    if (gesture) end(gesture, snapshot(), event);
   }
 
   function cancelGesture(event?: GestureEvent) {
-    const g = gesture;
-    if (!g) return;
-    release(g);
-    if (!g.started) return;
-    if (g.pointer) {
-      // The button is still down: the click comes after it is released.
-      const doc = g.pointer.target.ownerDocument;
-      doc.addEventListener('pointerup', () => swallowNextClick(doc), { capture: true, once: true });
-    }
-    changedInGesture.clear();
-    restoreAuto(g.startAuto);
-    wanted = g.start;
-    commit(g.start);
-    sendStop(g, event);
+    if (gesture) end(gesture, gesture.start, event);
   }
 
   // --- Pointer --------------------------------------------------------------------------------------------------------
+
+  /** Document listeners of the last press. They live until the pointer is released, even if the gesture is cancelled. */
+  let listeners = new AbortController();
 
   /** A press on a handle also reaches the root. This is how the root knows that it is not a press on the body. */
   let handlePress: PointerEvent | null = null;
@@ -551,57 +561,56 @@ export function useDragResize(
   function press(kind: Gesture['kind'], event: PointerEvent, handle?: Handle) {
     const target = event.currentTarget as Element;
     const id = event.pointerId;
-    const g = createGesture({ kind, handle, pointer: { ...pointOf(event), id, target } });
+    const g = createGesture({ kind, handle, dx: 0, dy: 0, pointer: { ...pointOf(event), id, target } });
     gesture = g;
 
+    listeners.abort();
+    listeners = new AbortController();
+    const { signal } = listeners;
+    const block = root.value!;
     const doc = target.ownerDocument;
-    const listenerOptions = { capture: true, signal: g.listeners.signal };
-    const on = (type: 'pointermove' | 'pointerup' | 'pointercancel', handler: (event: PointerEvent) => void) =>
-      doc.addEventListener(type, (ev) => ev.pointerId === id && handler(ev), listenerOptions);
+    const on = (type: 'pointerdown' | 'pointermove' | 'pointerup' | 'pointercancel', handler: (event: PointerEvent) => void) =>
+      doc.addEventListener(type, (ev) => ev.pointerId === id && handler(ev), { capture: true, signal });
+    const stop = (ev: PointerEvent) => {
+      listeners.abort();
+      if (gesture === g) finish(ev);
+    };
     on('pointermove', (ev) => {
       // No button: it was released where the page could not see it.
-      if (ev.pointerType === 'mouse' && ev.buttons === 0) finish(ev);
-      else trackPointer(g, ev);
+      if (ev.pointerType === 'mouse' && ev.buttons === 0) stop(ev);
+      else if (gesture === g) track(g, ev);
     });
     on('pointerup', (ev) => {
-      const seen = g.last ?? g.pointer!;
-      const now = pointOf(ev);
-      if (now.x !== seen.x || now.y !== seen.y) trackPointer(g, ev);
-      finish(ev);
+      if (gesture === g) track(g, ev);
+      stop(ev);
+      // After the events, so that their listeners can click whatever they want.
+      if (g.started) swallowNextClick(block);
     });
-    on('pointercancel', finish);
-    doc.addEventListener('keydown', onEscape, listenerOptions);
-  }
-
-  function trackPointer(g: Gesture, event: PointerEvent) {
-    track(g, { ...pointOf(event), event });
-  }
-
-  function track(g: Gesture, last: NonNullable<Gesture['last']>) {
-    const dx = last.x - g.pointer!.x;
-    const dy = last.y - g.pointer!.y;
-    if (!g.started) {
-      const distance = Math.hypot(dx, dy);
-      if (distance === 0 || (g.kind === 'drag' && distance < opt('dragThreshold'))) return;
-      begin(g, last.event);
-      if (gesture !== g) return; // cancelled in the start event
-    }
-    g.last = last;
-    change(g, preview(g, dx / (opt('parentScaleX') || 1), dy / (opt('parentScaleY') || 1)), last.event);
-  }
-
-  /** True if another finger is already holding this block. */
-  function isBusy(event: PointerEvent): boolean {
+    on('pointercancel', stop);
     // The same pointer is pressed again: its release was lost, for example in a system menu.
-    if (gesture?.pointer?.id === event.pointerId) finish(event);
-    return !!gesture;
+    on('pointerdown', stop);
+    doc.addEventListener('keydown', onEscape, { capture: true, signal });
+  }
+
+  function track(g: Gesture, event: PointerEvent) {
+    const { x, y } = pointOf(event);
+    const shift = { x: x - g.pointer!.x, y: y - g.pointer!.y };
+    const dx = shift.x / (opt('parentScaleX') || 1);
+    const dy = shift.y / (opt('parentScaleY') || 1);
+    if (dx === g.dx && dy === g.dy) return;
+    if (!g.started && g.kind === 'drag' && Math.hypot(shift.x, shift.y) < opt('dragThreshold')) return;
+    g.dx = dx;
+    g.dy = dy;
+    if (!g.started) begin(g, event);
+    if (gesture === g) change(g, preview(g), event); // may be cancelled in the start event
   }
 
   function onPointerdown(event: PointerEvent) {
     const path = event.composedPath();
     // With nested blocks only the one closest to the target reacts.
     if (path.find((node) => blockElements.has(node)) !== root.value) return;
-    if (event === handlePress || isBusy(event)) return;
+    // With a gesture going on, this is another finger.
+    if (event === handlePress || gesture) return;
     setActiveByUser(true);
     if (event.button !== 0) return;
     emit('clicked', event);
@@ -611,7 +620,7 @@ export function useDragResize(
   function onHandlePointerdown(handle: Handle, event: PointerEvent) {
     if (event.button !== 0) return;
     handlePress = event;
-    if (isActive.value && opt('isResizable') && !isBusy(event)) press('resize', event, handle);
+    if (isActive.value && opt('isResizable') && !gesture) press('resize', event, handle);
   }
 
   /** Otherwise the browser would start its own drag of an image or a link and take the pointer away. */
@@ -621,16 +630,12 @@ export function useDragResize(
 
   // --- Keyboard -------------------------------------------------------------------------------------------------------
 
-  /** Where Escape brings the block after it was changed from the keyboard. */
+  /** The state before the first change from the keyboard, for Escape. A new visit or a gesture of the pointer resets it. */
   let escapeTo: Snapshot | null = null;
-
-  function snapshot(): Snapshot {
-    return { rect: rect.value, auto: { ...auto } };
-  }
 
   function onFocusin(event: FocusEvent) {
     // Moving between the block and its own handles is not a new visit.
-    if (!root.value!.contains(event.relatedTarget as Node | null)) escapeTo = snapshot();
+    if (!root.value!.contains(event.relatedTarget as Node | null)) escapeTo = null;
   }
 
   /** Escape while the pointer is down. */
@@ -640,32 +645,35 @@ export function useDragResize(
     cancelGesture(event);
   }
 
-  function isSame(a: Rect, b: Rect): boolean {
-    return SIDES.every((side) => a[side] === b[side]);
+  function isSame(a: Snapshot, b: Snapshot): boolean {
+    return SIDES.every((side) => a.rect[side] === b.rect[side]) && a.auto.w === b.auto.w && a.auto.h === b.auto.h;
   }
 
   /** Every key press is a complete gesture with the same events as a gesture of the pointer. */
-  function step(g: Gesture, next: Rect, event: KeyboardEvent, was?: Snapshot['auto']) {
+  function step(g: Gesture, next: Snapshot, event: KeyboardEvent) {
     event.preventDefault();
     if (isSame(next, g.start)) return;
+    escapeTo ??= g.start;
     gesture = g;
     begin(g, event);
     if (gesture === g) change(g, next, event);
-    if (was) restoreAuto(was);
-    if (gesture === g) finish(event);
+    finish(event);
     announceLater();
   }
 
   function onKeydown(event: KeyboardEvent, handle?: Handle) {
     // Keys pressed in a field, a button or another block inside this one belong to that element.
     if (event.target !== event.currentTarget || !opt('keyboard') || !isActive.value || gesture) return;
-    if (event.ctrlKey || event.metaKey || event.altKey) return;
-    measureContent();
+    // Prevented: somebody has already used this key, for example Escape has just cancelled a gesture of the pointer.
+    if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
 
     if (event.key === 'Escape') {
-      if (!escapeTo || isSame(escapeTo.rect, rect.value)) return;
-      const resized = escapeTo.rect.w !== rect.value.w || escapeTo.rect.h !== rect.value.h;
-      step(createGesture({ kind: resized ? 'resize' : 'drag' }), escapeTo.rect, event, escapeTo.auto);
+      const now = snapshot();
+      if (!escapeTo || isSame(escapeTo, now)) return;
+      const { x, y } = escapeTo.rect;
+      const moved = isSame(escapeTo, { ...now, rect: { ...now.rect, x, y } });
+      step(createGesture({ kind: moved ? 'drag' : 'resize', dx: 0, dy: 0 }), escapeTo, event);
+      escapeTo = null;
       return;
     }
 
@@ -681,8 +689,9 @@ export function useDragResize(
       return;
     }
     const distance = (grid()[direction] || 1) * (event.shiftKey ? 10 : 1);
-    const g = createGesture({ kind: handle ? 'resize' : 'drag', handle });
-    step(g, preview(g, arrow[0] * distance, arrow[1] * distance, direction), event);
+    const [dx, dy] = [arrow[0] * distance, arrow[1] * distance];
+    const g = createGesture({ kind: handle ? 'resize' : 'drag', handle, dx, dy, direction });
+    step(g, preview(g), event);
   }
 
   const keyShortcuts = computed(() => {
@@ -709,21 +718,23 @@ export function useDragResize(
 
   // --- Touch ----------------------------------------------------------------------------------------------------------
 
-  /** Elements that match `dragHandle`. They must not scroll the page, and the rest of the block must. */
-  const touchHandles = new Set<HTMLElement>();
+  /** Elements that match `dragHandle`, with a way to undo. They must not scroll the page, and the rest of the block must. */
+  const touchHandles = new Map<HTMLElement, () => void>();
 
   function updateTouchHandles() {
-    for (const el of touchHandles) el.style.removeProperty('touch-action');
-    touchHandles.clear();
     const { dragHandle } = toValue(options);
-    if (!dragHandle || !canDrag()) return;
-    for (const el of root.value?.querySelectorAll<HTMLElement>(dragHandle) ?? []) {
-      el.style.setProperty('touch-action', 'none');
-      touchHandles.add(el);
+    const matches = dragHandle && canDrag() ? root.value!.querySelectorAll<HTMLElement>(dragHandle) : [];
+    // The same rule as for a press: what is inside a nested block belongs to that block.
+    const found = new Set([...matches].filter((el) => closestBlock(el) === root.value));
+    for (const [el, undo] of touchHandles) {
+      if (found.has(el)) continue;
+      undo();
+      touchHandles.delete(el);
+    }
+    for (const el of found) {
+      if (!touchHandles.has(el)) touchHandles.set(el, overrideStyle(el, 'touch-action', 'none'));
     }
   }
-
-  watch(() => [toValue(options).dragHandle, canDrag()], updateTouchHandles, { flush: 'post' });
 
   function bodyTouchAction(): CSSProperties['touchAction'] {
     if (!canDrag() || toValue(options).dragHandle) return undefined;
@@ -736,14 +747,11 @@ export function useDragResize(
   const methods: DragResizeMethods = {
     moveTo(x, y) {
       if (gesture?.started) return;
-      wanted = { ...rect.value, x, y };
-      settle();
+      show({ rect: { ...rect.value, x, y }, auto });
     },
     resizeTo(w, h) {
       if (gesture?.started) return;
-      auto.w = auto.h = false;
-      wanted = { ...rect.value, w: Math.max(0, w), h: Math.max(0, h) };
-      settle();
+      show({ rect: { ...rect.value, w: Math.max(0, w), h: Math.max(0, h) }, auto: { w: false, h: false } });
     },
     cancel: () => cancelGesture(),
   };
@@ -759,10 +767,19 @@ export function useDragResize(
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(onLayoutChange);
     if (el.parentElement) observer?.observe(el.parentElement);
     if (content.value) observer?.observe(content.value);
-    // Handles that appear later.
-    const mutations = new MutationObserver(() => toValue(options).dragHandle && updateTouchHandles());
-    mutations.observe(el, { childList: true, subtree: true });
-    updateTouchHandles();
+    // Handles that appear later, or get their class later. Styles change on every step of a drag and do not matter.
+    const mutations = new MutationObserver((records) => {
+      if (records.some((record) => record.attributeName !== 'style')) updateTouchHandles();
+    });
+    watch(
+      () => [toValue(options).dragHandle, canDrag()],
+      ([dragHandle]) => {
+        mutations.disconnect();
+        if (dragHandle) mutations.observe(el, { childList: true, subtree: true, attributes: true });
+        updateTouchHandles();
+      },
+      { immediate: true, flush: 'post' },
+    );
     stopWatching = () => {
       unregister();
       observer?.disconnect();
@@ -774,7 +791,8 @@ export function useDragResize(
   });
 
   onBeforeUnmount(() => {
-    if (gesture) release(gesture);
+    release();
+    listeners.abort();
     stopWatching();
   });
 
@@ -807,12 +825,17 @@ export function useDragResize(
     };
   });
 
-  const contentAttrs = computed(() => ({
-    style: {
-      width: auto.w ? 'auto' : `${rect.value.w}px`,
-      height: auto.h ? 'auto' : `${rect.value.h}px`,
-    },
-  }));
+  const contentAttrs = computed(() => {
+    const { w, h } = bounds();
+    return {
+      style: {
+        width: auto.w ? 'auto' : `${rect.value.w}px`,
+        height: auto.h ? 'auto' : `${rect.value.h}px`,
+        maxWidth: auto.w && w < Infinity ? `${w}px` : undefined,
+        maxHeight: auto.h && h < Infinity ? `${h}px` : undefined,
+      },
+    };
+  });
 
   /** Distance between neighboring handles, the limit for their press areas. */
   const gaps = computed(() => handleGaps(rect.value, toValue(options).sticks ?? ALL_HANDLES));
