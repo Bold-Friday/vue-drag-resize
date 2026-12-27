@@ -475,7 +475,7 @@ const block = useDragResize(options, emit);
 | `announcement` | `Readonly<Ref<string>>` | Text for an element with `aria-live="polite"` |
 | `moveTo`, `resizeTo`, `cancel` | functions | The [methods](#methods) |
 
-A complete block with its own markup:
+A complete block with its own markup. Like the component, it needs a parent with `position: relative`:
 
 <!-- example: headless.vue -->
 ```vue
