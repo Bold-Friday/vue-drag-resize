@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import VueDragResize, { type DragResizeRect, type Handle } from 'vue-drag-resize';
-import { version, peerDependencies, repository, author } from '../../package.json';
+import { version, repository, author } from '../../package.json';
 import logo from './bold-friday.svg?raw';
 import { createBlocks, DEFAULTS, type Block, type BlockId, type Settings } from './blocks';
 import CopyButton from './CopyButton.vue';
@@ -13,7 +13,7 @@ import { slicedDisc, soundLine } from './noise';
 import NumberField from './NumberField.vue';
 import { snippet } from './snippet';
 
-const INSTALL = 'npm i vue-drag-resize';
+const INSTALL = 'npm i vue-drag-resize@next';
 const NPM = 'https://www.npmjs.com/package/vue-drag-resize';
 const GITHUB = repository.url.replace(/^git\+|\.git$/g, '');
 const HEADLINE = 'QUIET\nTUESDAY';
@@ -217,7 +217,7 @@ const KEYS = [
 ];
 const NEWS = [
   ['TypeScript', 'Props, events and methods are typed. The types are in the package.'],
-  ['Vue 3', `Rewritten with the Composition API. Needs Vue ${peerDependencies.vue}.`],
+  ['Vue 3', 'Rewritten with the Composition API. Works with Vue 3.3+.'],
   ['v-model', 'x, y, w, h and isActive work both ways. Set them from code at any time.'],
   ['Fields inside', 'Inputs, buttons, links and editable text work inside a block.'],
   ['Keyboard', 'Arrows move and resize. Nothing needs a mouse.'],

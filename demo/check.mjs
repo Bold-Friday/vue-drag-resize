@@ -184,14 +184,8 @@ try {
     await run(`document.querySelector('.block--date').focus()`);
     await key('ArrowRight', 0, 3);
     await key('ArrowDown', 0, 2);
-    // In 3.0 the size is changed by arrows on a focused handle. Early builds had Alt + arrows on the block.
-    const handle = await run(`(() => {
-      const el = document.querySelector('.block--date .vdr-stick-mr');
-      el.focus();
-      return document.activeElement === el;
-    })()`);
-    await key('ArrowLeft', handle ? 0 : 1, 2);
-    console.log(`      size from the keyboard: ${handle ? 'arrows on a handle' : 'Alt + arrows (early build)'}`);
+    await run(`document.querySelector('.block--date .vdr-stick-mr').focus()`);
+    await key('ArrowLeft', 0, 2);
     assert.deepEqual(await box('date'), goal, 'keyboard');
 
     await click('.toolbar button:last-child');
