@@ -121,7 +121,6 @@ When you have checked something, change this list and [docs/accessibility.md](do
 ## Known limits
 
 - The labels of the handles and the description of the block for screen readers are only in English. There is no prop for a translation.
-- If an application corrects a coordinate not in the listener of `update:x` but later, for example in a `watch` with `flush: 'post'`, the correction looks like a separate change made during the gesture. It wins when the gesture ends.
 - On a block smaller than 16 pixels the handles overlap: they do not get smaller than 8 pixels.
 - A corner handle takes 12 pixels inside the block. If a selection of text ends there, Chrome drops it. A padding inside the block helps.
 - `useDragResize()` is not in the file for the `<script>` tag: the global `VueDragResize` is only the component.
@@ -136,8 +135,9 @@ Compatibility:
 
 Values and `v-model`:
 
-- For every side the component remembers the last number that the owner has: received from it or sent to it. A new value is compared with that number. So 10 → 20 → 10 brings the block back to 10, and a 10 that comes back while the exact value is 10.4 changes nothing. If the application itself sets 10.4 and then 10, that is a change.
-- If both `x` and `update:x` are bound, the owner has the last word. When it has not stored the new number, the block returns after the gesture. Vue's `defineModel()` works in the same way.
+- For every side the component remembers the last number that the owner has: received from it or sent to it. A new value is compared with that number and applied at once if it is different: whoever wrote last is right, and nothing is put off until the end of a gesture. So 10 → 20 → 10 brings the block back to 10, and a 10 that comes back while the exact value is 10.4 changes nothing. If the application itself sets 10.4 and then 10, that is a change.
+- If both `x` and `update:x` are bound, the owner has the last word after every step: when it has not stored the new number, the block takes the number of the owner. Vue's `defineModel()` works in the same way.
+- A gesture owns the sides that it changes: `x` and `y` in a drag, all four in a resize. Every movement counts them again from the start of the gesture, so a value from code for such a side lives until the next movement. The other sides are not touched, not sent, and not returned by a cancel.
 - `minw`, `minh`, `maxw`, `maxh` and the grid limit the user, not the code. `moveTo()` and `resizeTo()` behave as a change of props and do nothing during a gesture.
 - A block that was moved because the parent got smaller returns when there is room again. Without it a window that opens with an animation from zero height would flatten its blocks.
 

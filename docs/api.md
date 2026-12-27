@@ -10,7 +10,7 @@ In a `.vue` file a prop can be written as `parentLimitation` or as `parent-limit
 
 ## Props
 
-All props are optional and react to changes at any time. A new `x`, `y`, `w` or `h` that comes from your code during a gesture is applied when the gesture ends and wins over its result, also when the gesture is cancelled. New limits (`parentLimitation`, `parentW`, `parentH`, the size of the parent) apply at once.
+All props are optional and react to changes at any time, also [during a gesture](#changes-from-code-during-a-gesture).
 
 ### Position and size
 
@@ -289,6 +289,16 @@ Content that does not fit into the parent goes on outside the block. To scroll i
 <VueDragResize contentClass="card" />
 ```
 
+### Changes from code during a gesture
+
+Nothing is put off until the end of the gesture:
+
+- While the user holds the block, the pointer decides about the sides that the gesture changes: `x` and `y` in a drag, all four in a resize. A value from your code for such a side is shown at once and stays until the next movement of the pointer.
+- The other sides, `w` and `h` in a drag, follow your code at once and keep your value.
+- With `v-model` the value of your application wins after every step. If it has stored another number than the one from `update:x`, or has not stored it at all, the block takes the number of the application.
+- A cancel returns only what the gesture has changed. A new `w` that your code has set during a drag stays.
+- New limits (`parentLimitation`, `parentW`, `parentH`, the size of the parent) apply at once.
+
 ## Events
 
 `rect` is a [`DragResizeRect`](#types): `{ left, top, width, height }` in whole pixels of the parent. `event` is the browser event behind the change: a `PointerEvent` or a `KeyboardEvent`. It is missing when the gesture was stopped by the method `cancel()`.
@@ -337,7 +347,7 @@ No arguments. The block is no longer active.
 
 #### `dragstop`
 
-`(rect, event)`. The move is over or was cancelled. `rect` is where the block is now: after a cancel it is the position from before the move. A value that your code has set on its own during the move is already in `rect`; a value that you gave in answer to `update:x` or `update:y` is applied right after this event.
+`(rect, event)`. The move is over or was cancelled. `rect` is where the block is now: after a cancel `left` and `top` are from before the move.
 
 ```html
 <VueDragResize @dragstop="(rect) => save(rect)" />
@@ -424,7 +434,7 @@ Resizes the block. Respects `parentLimitation`, but not `minw`, `minh`, `maxw`, 
 
 #### `cancel()`
 
-Stops the current gesture and puts the block back where it was; a size that was `'auto'` is `'auto'` again. Sends `dragstop` or `resizestop`.
+Stops the current gesture and returns what it has changed: the position after a drag, the position and the size after a resize. A size that was `'auto'` is `'auto'` again. Sends `dragstop` or `resizestop`.
 
 ## Slot
 

@@ -122,7 +122,7 @@ The default slot is the content of the block.
 | `update:h` | `number \| 'auto'` | For `v-model:h`. The same |
 | `update:isActive` | `boolean` | For `v-model:isActive` |
 
-A change of props from your code sends no gesture events. If your code changes `x`, `y`, `w` or `h` during a gesture, your value is applied when the gesture ends and wins over its result.
+A change of props from your code sends no gesture events. While the user holds the block, the pointer decides where it is: [what happens to changes from code during a gesture](docs/api.md#changes-from-code-during-a-gesture).
 
 ## Methods
 

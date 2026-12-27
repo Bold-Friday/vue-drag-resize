@@ -22,7 +22,7 @@ Works with Vue 3.3 and newer. No dependencies.
 
 ### Added
 
-- `v-model:x`, `v-model:y`, `v-model:w`, `v-model:h`, `v-model:isActive`. A value that your code sets during a gesture is not lost: it is applied when the gesture ends. (#36, #49, #98, #99, #164)
+- `v-model:x`, `v-model:y`, `v-model:w`, `v-model:h`, `v-model:isActive`. The value of your application wins after every step of a gesture. (#36, #49, #98, #99, #164)
 - Keyboard control: arrows move the focused block, arrows on a focused handle resize it, Shift makes the step 10 times longer, Escape brings the block back, one operation at a time. Prop `keyboard`. (#105, #191)
 - Labels and announcements for screen readers. Props `ariaLabel` and `ariaValueText`.
 - Events `dragstart` and `resizestart`. The second argument of every gesture event is the browser event. (#11, #189)

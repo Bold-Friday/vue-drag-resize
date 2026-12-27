@@ -42,7 +42,9 @@ const h = ref(120);
 
 Without `v-model` the block works too: `x`, `y`, `w` and `h` then set where it is, and the user moves it from there.
 
-If you pass `:x` together with `@update:x` (that is what `v-model:x` does), your value is the final one. When you do not store the new value, the block returns to yours after the gesture. This is how you can refuse a move.
+If you pass `:x` together with `@update:x` (that is what `v-model:x` does), your value wins after every step of a gesture. When you store another number, or do not store the new one, the block takes yours. This is how you can limit or refuse a move.
+
+While the user holds the block, the pointer decides where it is. If your code changes `x` or `y` on its own in the middle of a drag, the block goes there and stays until the next movement of the pointer. `w` and `h` are not part of a drag, so they follow your code at once. Escape returns only what the gesture has changed.
 
 ## The parent
 

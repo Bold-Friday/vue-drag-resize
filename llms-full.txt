@@ -114,7 +114,7 @@ The default slot is the content of the block.
 | `update:h` | `number \| 'auto'` | For `v-model:h`. The same |
 | `update:isActive` | `boolean` | For `v-model:isActive` |
 
-A change of props from your code sends no gesture events. If your code changes `x`, `y`, `w` or `h` during a gesture, your value is applied when the gesture ends and wins over its result.
+A change of props from your code sends no gesture events. While the user holds the block, the pointer decides where it is: [what happens to changes from code during a gesture](https://github.com/Bold-Friday/vue-drag-resize/blob/main/docs/api.md#changes-from-code-during-a-gesture).
 
 ## Methods
 
@@ -371,7 +371,9 @@ const h = ref(120);
 
 Without `v-model` the block works too: `x`, `y`, `w` and `h` then set where it is, and the user moves it from there.
 
-If you pass `:x` together with `@update:x` (that is what `v-model:x` does), your value is the final one. When you do not store the new value, the block returns to yours after the gesture. This is how you can refuse a move.
+If you pass `:x` together with `@update:x` (that is what `v-model:x` does), your value wins after every step of a gesture. When you store another number, or do not store the new one, the block takes yours. This is how you can limit or refuse a move.
+
+While the user holds the block, the pointer decides where it is. If your code changes `x` or `y` on its own in the middle of a drag, the block goes there and stays until the next movement of the pointer. `w` and `h` are not part of a drag, so they follow your code at once. Escape returns only what the gesture has changed.
 
 ## The parent
 
@@ -468,7 +470,7 @@ In a `.vue` file a prop can be written as `parentLimitation` or as `parent-limit
 
 ## Props
 
-All props are optional and react to changes at any time. A new `x`, `y`, `w` or `h` that comes from your code during a gesture is applied when the gesture ends and wins over its result, also when the gesture is cancelled. New limits (`parentLimitation`, `parentW`, `parentH`, the size of the parent) apply at once.
+All props are optional and react to changes at any time, also [during a gesture](#changes-from-code-during-a-gesture).
 
 ### Position and size
 
@@ -747,6 +749,16 @@ Content that does not fit into the parent goes on outside the block. To scroll i
 <VueDragResize contentClass="card" />
 ```
 
+### Changes from code during a gesture
+
+Nothing is put off until the end of the gesture:
+
+- While the user holds the block, the pointer decides about the sides that the gesture changes: `x` and `y` in a drag, all four in a resize. A value from your code for such a side is shown at once and stays until the next movement of the pointer.
+- The other sides, `w` and `h` in a drag, follow your code at once and keep your value.
+- With `v-model` the value of your application wins after every step. If it has stored another number than the one from `update:x`, or has not stored it at all, the block takes the number of the application.
+- A cancel returns only what the gesture has changed. A new `w` that your code has set during a drag stays.
+- New limits (`parentLimitation`, `parentW`, `parentH`, the size of the parent) apply at once.
+
 ## Events
 
 `rect` is a [`DragResizeRect`](#types): `{ left, top, width, height }` in whole pixels of the parent. `event` is the browser event behind the change: a `PointerEvent` or a `KeyboardEvent`. It is missing when the gesture was stopped by the method `cancel()`.
@@ -795,7 +807,7 @@ No arguments. The block is no longer active.
 
 #### `dragstop`
 
-`(rect, event)`. The move is over or was cancelled. `rect` is where the block is now: after a cancel it is the position from before the move. A value that your code has set on its own during the move is already in `rect`; a value that you gave in answer to `update:x` or `update:y` is applied right after this event.
+`(rect, event)`. The move is over or was cancelled. `rect` is where the block is now: after a cancel `left` and `top` are from before the move.
 
 ```html
 <VueDragResize @dragstop="(rect) => save(rect)" />
@@ -882,7 +894,7 @@ Resizes the block. Respects `parentLimitation`, but not `minw`, `minh`, `maxw`, 
 
 #### `cancel()`
 
-Stops the current gesture and puts the block back where it was; a size that was `'auto'` is `'auto'` again. Sends `dragstop` or `resizestop`.
+Stops the current gesture and returns what it has changed: the position after a drag, the position and the size after a resize. A size that was `'auto'` is `'auto'` again. Sends `dragstop` or `resizestop`.
 
 ## Slot
 
@@ -1218,7 +1230,9 @@ function undo() {
 - All four values can be changed at once, as `reset()` does. The block moves there without `dragging` or `resizing` events.
 - `dragstop` and `resizestop` come once after a gesture, when `v-model` already has the new numbers. This is the place to save.
 - A press of an arrow key is a gesture too, so every press gets into the history.
-- A change from your code in the middle of a gesture waits until it ends, and then wins over the result, also if the user presses Escape.
+- While the user holds the block, the pointer decides. If your code changes `x` or `y` during a drag, the block goes there only until the next movement of the pointer. To move it for good, wait for `dragstop`.
+- A new `w` or `h` during a drag is applied at once and stays, also after Escape: a cancel returns only what the gesture has changed. During a resize the pointer decides about all four.
+- To limit the position, store your own number in the listener of `update:x`: with `v-model` the value of the application wins after every step.
 
 ---
 
@@ -1751,8 +1765,8 @@ If you wrote your own `declare module 'vue-drag-resize'`, delete it: it hides th
 - `minw`, `minh`, `maxw`, `maxh` and the grid limit only the user. Your code may set a smaller size or a position between the grid lines.
 - With `parentLimitation` the values from code, including the first ones, are brought inside the parent: a block that is too large is reduced, then moved inside. `update:x` and the other `update:` events tell you the new values.
 - When the parent changes its size, a block with `parentLimitation` moves inside the new limits, and returns when there is room again.
-- `x`, `y`, `w` and `h` changed by your code during a gesture wait until it ends and then win over its result, also after Escape. A new limit (`parentLimitation`, the size of the parent) applies at once, without one more `dragging` or `resizing`.
-- With `v-model:x` (or `:x` together with `@update:x`) your value is the final one. If you do not store the new value, the block returns after the gesture. Without `@update:x` the block stays where the user has put it, as before.
+- While the user holds the block, the pointer decides. `x` or `y` changed by your code during a drag is applied at once, but only until the next movement of the pointer; `w` and `h` follow your code. Escape returns only what the gesture has changed. A new limit (`parentLimitation`, the size of the parent) applies at once, without one more `dragging` or `resizing`.
+- With `v-model:x` (or `:x` together with `@update:x`) your value wins after every step. If you do not store the new value, the block returns to yours. Without `@update:x` the block stays where the user has put it, as before.
 
 ### Press, click and drag
 

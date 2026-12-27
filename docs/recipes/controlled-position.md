@@ -71,4 +71,6 @@ function undo() {
 - All four values can be changed at once, as `reset()` does. The block moves there without `dragging` or `resizing` events.
 - `dragstop` and `resizestop` come once after a gesture, when `v-model` already has the new numbers. This is the place to save.
 - A press of an arrow key is a gesture too, so every press gets into the history.
-- A change from your code in the middle of a gesture waits until it ends, and then wins over the result, also if the user presses Escape.
+- While the user holds the block, the pointer decides. If your code changes `x` or `y` during a drag, the block goes there only until the next movement of the pointer. To move it for good, wait for `dragstop`.
+- A new `w` or `h` during a drag is applied at once and stays, also after Escape: a cancel returns only what the gesture has changed. During a resize the pointer decides about all four.
+- To limit the position, store your own number in the listener of `update:x`: with `v-model` the value of the application wins after every step.

@@ -81,8 +81,8 @@ If you wrote your own `declare module 'vue-drag-resize'`, delete it: it hides th
 - `minw`, `minh`, `maxw`, `maxh` and the grid limit only the user. Your code may set a smaller size or a position between the grid lines.
 - With `parentLimitation` the values from code, including the first ones, are brought inside the parent: a block that is too large is reduced, then moved inside. `update:x` and the other `update:` events tell you the new values.
 - When the parent changes its size, a block with `parentLimitation` moves inside the new limits, and returns when there is room again.
-- `x`, `y`, `w` and `h` changed by your code during a gesture wait until it ends and then win over its result, also after Escape. A new limit (`parentLimitation`, the size of the parent) applies at once, without one more `dragging` or `resizing`.
-- With `v-model:x` (or `:x` together with `@update:x`) your value is the final one. If you do not store the new value, the block returns after the gesture. Without `@update:x` the block stays where the user has put it, as before.
+- While the user holds the block, the pointer decides. `x` or `y` changed by your code during a drag is applied at once, but only until the next movement of the pointer; `w` and `h` follow your code. Escape returns only what the gesture has changed. A new limit (`parentLimitation`, the size of the parent) applies at once, without one more `dragging` or `resizing`.
+- With `v-model:x` (or `:x` together with `@update:x`) your value wins after every step. If you do not store the new value, the block returns to yours. Without `@update:x` the block stays where the user has put it, as before.
 
 ### Press, click and drag
 
