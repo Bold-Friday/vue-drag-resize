@@ -1,0 +1,126 @@
+:root {
+  /* Tells the component that this file is loaded, so it does not add the same styles by itself. */
+  --vdr-css: 1;
+}
+
+.vdr {
+  position: absolute;
+  box-sizing: border-box;
+}
+
+.vdr:focus-visible {
+  outline: 2px solid #1a73e8;
+  outline-offset: 2px;
+}
+
+.vdr.active::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  outline: var(--vdr-outline, 1px dashed #d6d6d6);
+  pointer-events: none;
+}
+
+.vdr-content {
+  display: block;
+  position: relative;
+}
+
+/* Handles. The size is divided by the scale of the parent, so that it looks the same at any zoom. */
+.vdr-stick {
+  --vdr-hit: 24px;
+  --vdr-hit-shift: 0px;
+  --vdr-hit-x: 0;
+  --vdr-hit-y: 0;
+  --vdr-w: calc(var(--vdr-handle-size, 8px) / var(--vdr-scale-x, 1));
+  --vdr-h: calc(var(--vdr-handle-size, 8px) / var(--vdr-scale-y, 1));
+  position: absolute;
+  box-sizing: border-box;
+  width: var(--vdr-w);
+  height: var(--vdr-h);
+  font-size: 1px;
+  background: var(--vdr-handle-bg, #fff);
+  border: var(--vdr-handle-border, 1px solid #6c6c6c);
+  box-shadow: 0 0 2px #bbb;
+}
+
+/* Only direct children: an inactive block must not hide the handles of an active block inside it. */
+.vdr.inactive > .vdr-stick,
+.vdr-stick.not-resizable {
+  display: none;
+}
+
+/* Invisible area that reacts to a press. */
+.vdr-stick::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: max(100%, var(--vdr-hit) / var(--vdr-scale-x, 1));
+  height: max(100%, var(--vdr-hit) / var(--vdr-scale-y, 1));
+  transform: translate(
+    calc(-50% + var(--vdr-hit-x) * var(--vdr-hit-shift) / var(--vdr-scale-x, 1)),
+    calc(-50% + var(--vdr-hit-y) * var(--vdr-hit-shift) / var(--vdr-scale-y, 1))
+  );
+}
+
+/* For fingers the area is larger and grows outwards, so that a small block can still be grabbed in the middle. */
+@media (pointer: coarse) {
+  .vdr-stick {
+    --vdr-hit: 44px;
+    --vdr-hit-shift: 10px;
+  }
+}
+
+.vdr-stick-tl,
+.vdr-stick-tm,
+.vdr-stick-tr {
+  --vdr-hit-y: -1;
+  top: calc(var(--vdr-h) / -2);
+}
+
+.vdr-stick-ml,
+.vdr-stick-mr {
+  top: 50%;
+  margin-top: calc(var(--vdr-h) / -2);
+  cursor: ew-resize;
+}
+
+.vdr-stick-bl,
+.vdr-stick-bm,
+.vdr-stick-br {
+  --vdr-hit-y: 1;
+  bottom: calc(var(--vdr-h) / -2);
+}
+
+.vdr-stick-tl,
+.vdr-stick-ml,
+.vdr-stick-bl {
+  --vdr-hit-x: -1;
+  left: calc(var(--vdr-w) / -2);
+}
+
+.vdr-stick-tm,
+.vdr-stick-bm {
+  left: 50%;
+  margin-left: calc(var(--vdr-w) / -2);
+  cursor: ns-resize;
+}
+
+.vdr-stick-tr,
+.vdr-stick-mr,
+.vdr-stick-br {
+  --vdr-hit-x: 1;
+  right: calc(var(--vdr-w) / -2);
+}
+
+.vdr-stick-tl,
+.vdr-stick-br {
+  cursor: nwse-resize;
+}
+
+.vdr-stick-tr,
+.vdr-stick-bl {
+  cursor: nesw-resize;
+}
