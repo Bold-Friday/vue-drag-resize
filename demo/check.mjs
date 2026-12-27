@@ -9,7 +9,9 @@ import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { extname, join, normalize } from 'node:path';
 
-const CHROME = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const CHROME =
+  process.env.CHROME ??
+  (process.platform === 'darwin' ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' : 'google-chrome');
 const DIST = new URL('./dist/', import.meta.url).pathname;
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.ttf': 'font/ttf' };
 
@@ -220,6 +222,40 @@ try {
     assert.equal(await run(`document.querySelector('.toolbar button').disabled`), true);
   });
 
+  await check('Escape takes back everything the keys have done, as the table of keys says', async () => {
+    await click('.toolbar button:last-child');
+    const start = await box('date');
+    await run(`document.querySelector('.block--date').focus()`);
+    await key('ArrowRight', 0, 2);
+    await run(`document.querySelector('.block--date .vdr-stick-mr').focus()`);
+    await key('ArrowLeft');
+    assert.deepEqual(await box('date'), [start[0] + 40, start[1], start[2] - 20, start[3]]);
+    await key('Escape');
+    assert.deepEqual(await box('date'), start);
+  });
+
+  await check('a maximum cannot be less than its minimum', async () => {
+    const input = (name) => `document.querySelector('[aria-label="Decrease ${name}"]').parentElement.querySelector('input')`;
+    const limit = (name) => run(`+${input(name)}.value`);
+    const type = async (name, text) => {
+      await run(`${input(name)}.select()`);
+      await send('Input.insertText', { text });
+      await run(`${input(name)}.blur()`);
+      await settle();
+    };
+    await click('.toolbar button:last-child');
+    await type('maxw', '180');
+    assert.equal(await limit('maxw'), 180);
+    for (let i = 0; i < 3; i++) await click('[aria-label="Decrease maxw"]');
+    assert.equal(await limit('maxw'), 160, 'the step button stops at minw');
+    await type('maxw', '90');
+    assert.equal(await limit('maxw'), 160, 'a smaller number is not taken');
+    await click('[aria-label="Increase minw"]');
+    await type('minw', '170');
+    assert.equal(await limit('minw'), 160, 'minw does not pass maxw');
+    await click('.toolbar button:last-child');
+  });
+
   await check('the headline is edited in place and does not move; its free part drags it', async () => {
     const start = await box('headline');
     await drag(await point('.headline > div', 0.1, 0.25), 90, 30);
@@ -258,6 +294,21 @@ try {
     assert.equal(await run('location.hash'), '#code');
   });
 
+  await check('the copied code starts with the current number of guests and has no link to this page', async () => {
+    const code = await run(`document.querySelector('#code pre').textContent`);
+    assert.match(code, /const guests = ref\(13\)/);
+    assert.doesNotMatch(code, /href/);
+  });
+
+  await check('the simplest example is copied with a parent that has a size', async () => {
+    await run(`navigator.clipboard.writeText = async (text) => { window.copied = text; }`);
+    await click('.simple .copy');
+    const code = await run('window.copied');
+    assert.match(code, /position: relative; height: 180px/);
+    assert.equal(code.trim().split('\n').length, 8, 'the text under it says "Eight lines"');
+    assert.equal(await run(`document.querySelector('.simple .vdr').parentElement.offsetHeight`), 180);
+  });
+
   await check('at 200% the block follows the pointer', async () => {
     await run(`(() => {
       const el = document.querySelector('.range input');
@@ -294,6 +345,36 @@ try {
     await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     await settle();
     assert.deepEqual(await box('date'), [start[0] + 20, ...start.slice(1)]);
+  });
+
+  await check('turning the phone changes only the layout; Reset clears the rest', async () => {
+    const boxes = async () => [await box('headline'), await box('date'), await box('graphic'), await box('guests')];
+    const texts = () =>
+      run(`[document.querySelector('.headline > div').innerText, parseInt(document.querySelector('.guests p').textContent)]`);
+    const resize = async (width) => {
+      await send('Emulation.setDeviceMetricsOverride', { width, height: 740, deviceScaleFactor: 1, mobile: false });
+      await settle();
+    };
+    await open({ width: 1440, height: 740 });
+    await click('.headline > div');
+    await run(`getSelection().selectAllChildren(document.querySelector('.headline > div'))`);
+    await send('Input.insertText', { text: 'MY TEXT' });
+    await click('.bar button');
+    await drag(await point('.block--graphic'), -200, 0);
+
+    await resize(360);
+    assert.deepEqual(await texts(), ['MY TEXT', 13]);
+    const narrow = await boxes();
+    await click('.toolbar button:nth-of-type(1)');
+    const visible = (await run(`document.querySelector('.sheet').clientWidth`)) - (await box('graphic'))[0];
+    assert.equal(visible, 40, 'Undo works and leaves the block on the sheet');
+
+    await resize(1440);
+    assert.deepEqual(await texts(), ['MY TEXT', 13]);
+    await resize(360);
+    await click('.toolbar button:last-child');
+    assert.deepEqual(await texts(), ['QUIET\nTUESDAY', 12], 'Reset');
+    assert.deepEqual(await boxes(), narrow, 'the layout after the turn is the usual one');
   });
 
   await check('no requests to other servers, no errors in the console', () => {

@@ -82,10 +82,20 @@ onMounted(() => {
   observer.observe(sheetEl.value!);
 });
 onBeforeUnmount(() => observer.disconnect());
-// A phone was turned: the old layout does not fit the new sheet.
+// A phone was turned: the old layout does not fit the new sheet. Everything else that the user has done stays.
 watch(
   () => sheet.w < 560,
-  () => blocks.value.length && resetAll(),
+  () => {
+    if (!blocks.value.length) return;
+    for (const fresh of createBlocks(sheet.w, sheet.h)) {
+      Object.assign(blocks.value.find(({ id }) => id === fresh.id)!, placeOf(fresh));
+    }
+    // Undo must not take a block out of the new sheet.
+    for (const { before } of history.value) {
+      before.x = Math.min(before.x, sheet.w - 40);
+      before.y = Math.min(before.y, sheet.h - 40);
+    }
+  },
 );
 
 /** Props of a block, except those bound with `v-model`. */
@@ -165,9 +175,17 @@ function stepPlace(block: Block, side: (typeof PLACE)[number], direction: 1 | -1
   block[side] = value;
 }
 
+/** A maximum is never less than its minimum. */
+function rangeOf(block: Block, name: (typeof LIMITS)[number]): { min: number; max?: number } {
+  if (name === 'minw') return { min: 1, max: block.maxw };
+  if (name === 'minh') return { min: 1, max: block.maxh };
+  return { min: name === 'maxw' ? block.minw : block.minh };
+}
+
 function stepLimit(block: Block, name: (typeof LIMITS)[number], direction: 1 | -1) {
   const now = block[name] ?? (name === 'maxw' ? block.w : block.h);
-  block[name] = Math.max(1, now + direction * 10);
+  const { min, max = Infinity } = rangeOf(block, name);
+  block[name] = Math.min(Math.max(now + direction * 10, min), max);
 }
 
 function toggleStick(block: Block, handle: Handle) {
@@ -181,7 +199,7 @@ function resetBlock(block: Block) {
   Object.assign(block, fresh);
 }
 
-const code = computed(() => selected.value && snippet(selected.value, sheet, scale.value / 100, headline.value));
+const code = computed(() => selected.value && snippet(selected.value, sheet, scale.value / 100, headline.value, guests.value));
 
 // --- Event log ---------------------------------------------------------------------------------------------------------
 
@@ -209,11 +227,11 @@ function record(type: string, block: Block, rect?: DragResizeRect) {
 // --- Below the first screen ----------------------------------------------------------------------------------------------
 
 const KEYS = [
-  ['Tab', 'Next block. In an active block: its handles'],
+  ['Tab', 'Next block. In an active block: its fields and links, then its handles'],
   ['Arrows', 'On a block: move it by 1 pixel or one grid cell'],
   ['Arrows on a handle', 'Resize by that handle'],
   ['Shift + arrows', 'The same, 10 times faster'],
-  ['Escape', 'Put the block back where it was'],
+  ['Escape', 'Undo everything done from the keyboard since the block got focus'],
 ];
 const NEWS = [
   ['TypeScript', 'Props, events and methods are typed. The types are in the package.'],
@@ -338,7 +356,7 @@ const authorName = author.replace(/\s*<.*/, '');
             <pre tabindex="0" aria-label="The simplest example"><code>{{ minimalCode.trim() }}</code></pre>
           </div>
         </div>
-        <p class="fine">Six lines. The parent element needs <code>position: relative</code>.</p>
+        <p class="fine">Eight lines. The parent element needs <code>position: relative</code> and a size.</p>
       </section>
 
       <section v-if="selected" class="panel" aria-labelledby="panel-title">
@@ -415,7 +433,7 @@ const authorName = author.replace(/\s*<.*/, '');
               :key="name"
               v-model="selected[name]"
               :label="name"
-              :min="1"
+              v-bind="rangeOf(selected, name)"
               :optional="name.startsWith('max')"
               @step="(direction) => stepLimit(selected!, name, direction)"
             />

@@ -11,7 +11,7 @@ function attribute(name: string, value: unknown): string {
 }
 
 /** A complete `.vue` file for the block: only the props that differ from the defaults. */
-export function snippet(block: Block, sheet: { w: number; h: number }, scale: number, headline: string): string {
+export function snippet(block: Block, sheet: { w: number; h: number }, scale: number, headline: string, guests: number): string {
   const props = (Object.keys(DEFAULTS) as (keyof typeof DEFAULTS)[])
     .filter((name) => block[name] !== undefined && String(block[name]) !== String(DEFAULTS[name]))
     .map((name) => attribute(name, block[name]));
@@ -29,7 +29,6 @@ export function snippet(block: Block, sheet: { w: number; h: number }, scale: nu
       '<div class="bar">',
       '  Guest list',
       '  <button type="button" @click="guests++">Add one</button>',
-      '  <a href="#code">Code</a>',
       '</div>',
       '<p>{{ guests }} names on the door.</p>',
     ],
@@ -49,7 +48,7 @@ export function snippet(block: Block, sheet: { w: number; h: number }, scale: nu
     "import VueDragResize from 'vue-drag-resize'",
     '',
     ...(['x', 'y', 'w', 'h'] as const).map((name) => `const ${name} = ref(${block[name]})`),
-    ...(block.id === 'guests' ? ['const guests = ref(12)'] : []),
+    ...(block.id === 'guests' ? [`const guests = ref(${guests})`] : []),
     '</script>',
     '',
     '<template>',
