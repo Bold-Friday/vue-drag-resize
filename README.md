@@ -24,7 +24,7 @@ Install 3.x from npm. Installing it straight from Git is not supported: the repo
 <!-- rc -->
 3.0 is a release candidate; plain `npm i vue-drag-resize` still installs 1.5.4 for Vue 2.
 
-> **Warning:** plain `npm i vue-drag-resize` will install 3.x no earlier than SWITCH_DATE, at least 14 days after the release candidate. Projects on Vue 2 should write `vue-drag-resize@vue2` or `^1.5.4`.
+> **Warning:** plain `npm i vue-drag-resize` will install 3.x no earlier than 2027-01-11, at least 14 days after the release candidate. Projects on Vue 2 should write `vue-drag-resize@vue2` or `^1.5.4`.
 <!-- /rc -->
 
 **[Live demo](https://boldfriday.com/vue-drag-resize/)** · [Guide](docs/guide.md) · [API](docs/api.md) · [Recipes](#recipes) · [Accessibility](docs/accessibility.md)

@@ -17,7 +17,7 @@
 <!-- rc -->
 3.0 目前是候选版本（release candidate）。不带标签的 `npm i vue-drag-resize` 仍然安装用于 Vue 2 的 1.5.4。
 
-> **注意：** 不带标签的安装命令最早将于 SWITCH_DATE 改为安装 3.x。Vue 2 项目请写明 `vue-drag-resize@vue2` 或 `^1.5.4`。
+> **注意：** 不带标签的安装命令最早将于 2027-01-11 改为安装 3.x。Vue 2 项目请写明 `vue-drag-resize@vue2` 或 `^1.5.4`。
 <!-- /rc -->
 
 [在线演示](https://boldfriday.com/vue-drag-resize/)
