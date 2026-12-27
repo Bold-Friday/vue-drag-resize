@@ -20,7 +20,7 @@
 > **注意：** 不带标签的安装命令最早将于 SWITCH_DATE 改为安装 3.x。Vue 2 项目请写明 `vue-drag-resize@vue2` 或 `^1.5.4`。
 <!-- /rc -->
 
-[在线演示](https://bold-friday.github.io/vue-drag-resize/)
+[在线演示](https://boldfriday.com/vue-drag-resize/)
 
 ## 示例
 
