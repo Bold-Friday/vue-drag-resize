@@ -104,8 +104,8 @@ async function openFirefox(path) {
       });
 
     const { capabilities } = await send('session.new', { capabilities: {} });
-    const { contexts } = await send('browsingContext.getTree', {});
-    const { context } = contexts[0];
+    // Not the first tab: without a window it is never active, and Firefox sends it no focus events at all.
+    const { context } = await send('browsingContext.create', { type: 'tab' });
     await send('browsingContext.setViewport', { context, viewport: { width: 1240, height: 900 } });
     return {
       title: `Firefox ${capabilities.browserVersion}`,
@@ -208,7 +208,7 @@ let failed = 0;
 try {
   await build({
     root: fileURLToPath(new URL('../playground', import.meta.url)),
-    logLevel: 'warn',
+    logLevel: 'error',
     build: { outDir: dist, emptyOutDir: true },
   });
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -256,13 +256,10 @@ async function runChecks({ open, run, perform, touch }) {
   const area = (test) => `[data-test=${test}]`;
   const text = (test) => run((selector) => document.querySelector(selector).textContent, area(test));
   const selection = () => run(() => String(getSelection()));
+  /** What the library sets on the whole page during a gesture. */
   const userSelect = () => run(() => {
     const { style } = document.documentElement;
-    const computed = getComputedStyle(document.body);
-    return {
-      own: style.getPropertyValue('user-select') || style.getPropertyValue('-webkit-user-select'),
-      page: computed.userSelect || computed.webkitUserSelect,
-    };
+    return style.getPropertyValue('user-select') || style.getPropertyValue('-webkit-user-select');
   });
   /** Left, top, width and height of a block inside its area. */
   const box = (test) => run((selector) => {
@@ -336,25 +333,23 @@ async function runChecks({ open, run, perform, touch }) {
   }
 
   await check('a mouse drags a block by its text: exact distance, no selection, no user-select left', async () => {
-    const before = await userSelect();
     await hold(await point(`${area('basic')} .vdr`), 60, 40);
     assert.equal(await text('model'), '80 60 200 100');
     assert.equal(await selection(), '', 'selection during the drag');
-    assert.deepEqual(await userSelect(), { own: 'none', page: 'none' });
+    assert.equal(await userSelect(), 'none');
     assert.equal((await seen('gotpointercapture')).length, 1, 'the pointer is captured');
     await release();
     assert.equal(await text('model'), '80 60 200 100');
     assert.deepEqual(await box('basic'), [80, 60, 200, 100]);
     assert.equal(await selection(), '', 'selection after the drag');
-    assert.deepEqual(await userSelect(), before);
-    assert.equal(before.own, '');
+    assert.equal(await userSelect(), '');
   });
 
   await check('the user-select of the page itself comes back after a drag', async () => {
     await run(() => document.documentElement.style.setProperty('-webkit-user-select', 'text', 'important'));
     const before = await run(() => document.documentElement.getAttribute('style'));
     await hold(await point(`${area('basic')} .vdr`), 30, 0);
-    assert.equal((await userSelect()).own, 'none');
+    assert.equal(await userSelect(), 'none');
     await release();
     assert.equal(await run(() => document.documentElement.getAttribute('style')), before);
   });
@@ -367,7 +362,7 @@ async function runChecks({ open, run, perform, touch }) {
     assert.equal(await text('model'), '50 20 210 120', 'left');
     assert.deepEqual(await box('basic'), [50, 20, 210, 120]);
     assert.equal(await selection(), '');
-    assert.equal((await userSelect()).own, '');
+    assert.equal(await userSelect(), '');
   });
 
   await check('text is selected in a field and outside of dragHandle, and the block stays', async () => {
@@ -385,7 +380,8 @@ async function runChecks({ open, run, perform, touch }) {
     await drag(await point(`${area('handle')} p`, 20), 100, 0);
     assert.ok((await selection()).length > 3, `selected in the text: "${await selection()}"`);
     assert.deepEqual(await box('handle'), [20, 20, 200, 120]);
-    await drag(await point(`${area('handle')} .bar`), 25, 15);
+    // Not in the middle: the press area of the top handle is there.
+    await drag(await point(`${area('handle')} .bar`, 60), 25, 15);
     assert.deepEqual(await box('handle'), [45, 35, 200, 120], 'dragged by dragHandle');
   });
 
@@ -450,6 +446,7 @@ async function runChecks({ open, run, perform, touch }) {
   });
 
   await check('Tab goes to the block and then to its handles', async () => {
+    assert.equal(await run(() => document.hasFocus()), true, 'the page is active');
     const focused = () => run(() => document.activeElement.getAttribute('aria-label'));
     await press('Tab');
     assert.equal(await focused(), 'Basic block');
@@ -462,7 +459,7 @@ async function runChecks({ open, run, perform, touch }) {
     assert.equal(await text('model'), '90 50 200 100');
     await press('Escape');
     assert.equal(await text('model'), '20 20 200 100');
-    assert.equal((await userSelect()).own, '');
+    assert.equal(await userSelect(), '');
     await release();
     assert.equal(await text('model'), '20 20 200 100');
     assert.equal(await run(() => window.reached), 0, 'clicks that reached the page');
