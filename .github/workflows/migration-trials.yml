@@ -3,7 +3,7 @@
 # It runs code that we have not written. So: read-only permissions, no secrets, no caches, no saved login.
 #
 # The library is taken from the branch or the tag that the workflow is started on. To compare two trials, start both on
-# the same tag: `gh workflow run migration-trials.yml --ref v3.0.0-rc.0 -f project=FusAIn`.
+# the same tag: `gh workflow run migration-trials.yml --ref v3.0.0-rc.1 -f project=FusAIn`.
 #
 # A green run means that the project installs and builds. Nobody has opened its pages.
 name: Migration trial

@@ -58,7 +58,7 @@ The fork, `package.json`:
 
 ```diff
 -    "vue3-drag-resize": "^2.0.5",
-+    "vue-drag-resize": "^3.0.0-rc.0",
++    "vue-drag-resize": "^3.0.0-rc.1",
 ```
 
 and the import:
@@ -72,7 +72,7 @@ The source file, `package.json`:
 
 ```diff
 -    "vue-drag-resize": "^1.5.4",
-+    "vue-drag-resize": "^3.0.0-rc.0",
++    "vue-drag-resize": "^3.0.0-rc.1",
 ```
 
 and the import:
@@ -91,7 +91,7 @@ If you wrote your own `declare module 'vue-drag-resize'`, delete it: it hides th
 - A new `x`, `y`, `w` or `h` is applied exactly as given. It does not make the block active and sends no `clicked`, `activated`, `dragging`, `dragstop`, `resizing` or `resizestop`. If you relied on these events after your own change, do that work where you change the value.
 - `minw`, `minh`, `maxw`, `maxh` and the grid limit only the user. Your code may set a smaller size or a position between the grid lines.
 - With `parentLimitation` the values from code, including the first ones, are brought inside the parent: a block that is too large is reduced, then moved inside. `update:x` and the other `update:` events tell you the new values.
-- When the parent changes its size, a block with `parentLimitation` moves inside the new limits, and returns when there is room again.
+- When the parent changes its size, a block with `parentLimitation` moves inside the new limits, and returns when there is room again, if nobody has dragged or resized it in between. A cancelled gesture counts too.
 - Without `v-model` your `x` keeps its old number after a drag. Writing that same number once more does not return the block, because the prop does not change: use `v-model:x` or `moveTo()`. [More](docs/api.md#when-a-new-value-is-applied)
 - Values from your code apply at once, also while the user holds the block. During a drag the pointer decides about `x` and `y`: your new `x` stays only until the next movement, but a new `w` or `h` stays for good, and with `axis="x"` a new `y` does too. During a resize the pointer decides about all four. With `v-model` your value is checked after every step: if you store another number, or keep the old one, the block takes it. So store the value right away in the handler of `update:x`; if you store it later, for example with a debounce, the block jumps back in the meantime. Escape and `cancel()` return the sides that the gesture owns: `x` and `y` after a drag (only one of them with `axis="x"` or `axis="y"`), all four after a resize.
 - A handler of `update:x` next to `:x` makes the block controlled, even if it only shows a hint. An editor that writes the position to its store once, in `dragstop`, must not bind it: the store keeps the old `x` during the drag, so the block would stand still. Show the hint in `dragging`:

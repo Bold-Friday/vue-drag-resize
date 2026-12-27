@@ -43,7 +43,7 @@ A release has two steps. A tag `v*` starts `release.yml`: it runs everything fro
 Before the approval compare the entry in "Staged Packages" with the log of the job `package`. If anything is different, reject it:
 
 - the package is `vue-drag-resize`, the version is the one of the tag, the dist-tag is `next`;
-- the hash of the commit in the log is the one that you have checked: `git rev-parse "v3.0.0-rc.0^{commit}"`;
+- the hash of the commit in the log is the one that you have checked: `git rev-parse "v3.0.0-rc.1^{commit}"`;
 - the sha256 of the archive: `npm stage download <stage-id>`, then `shasum -a 256` for the file that it has saved. The id is in the log of the job `stage`.
 
 After the approval:
@@ -195,6 +195,7 @@ When you have checked something, change this list and [docs/accessibility.md](do
 - With an `auto` side the end event of a release has the last size that was measured. If the text has wrapped in the same frame as the release, `ResizeObserver` has not reported the new size yet. The end events of the keyboard and of `cancel()` measure it again.
 - While the finger or the button of a cancelled gesture is still down, a second press on the same block is not taken.
 - A corner handle takes 12 pixels inside the block. If a selection of text ends there, Chrome drops it. A padding inside the block helps.
+- A touch waits up to 400 ms for its click before the handles of the block that it has selected react. If a finger slides over a checkbox of an unselected block and takes a handle sooner than that, the press goes to the body: the block moves, its size does not change. Not checked on a phone yet.
 - `useDragResize()` is not in the file for the `<script>` tag: the global `VueDragResize` is only the component.
 
 ## Decisions

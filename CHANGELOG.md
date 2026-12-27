@@ -6,6 +6,16 @@ The same component, written again in TypeScript for Vue 3. The names of the prop
 
 Works with Vue 3.3 or newer, below 4. No dependencies except Vue.
 
+### Changed since 3.0.0-rc.0
+
+- A button, a link or a checkbox near the edge of a block that is not selected yet gets the first click or tap. Before, a handle that appeared above it took the press.
+- With `parentLimitation` a block with `w="auto"` or `h="auto"` takes its new place by its new size. When the text and `x` changed together, it could stop too early or stay partly outside the parent. For such a block `update:x` and `update:y` after a change from code now come together and a little later, when the content has been measured.
+- A new `x`, `y`, `w` or `h` from code is not changed any more by an arrow key that was sent just before it. Only a program can press keys so fast.
+- A screen reader no longer gets a position from the middle of a drag with the pointer that starts right after an arrow key. Not checked with a real screen reader.
+- npm shows the English README. `MIGRATION.md` is in the package and begins with what to do about imports from `vue-drag-resize/src`.
+
+Known limit: if you slide a finger over a checkbox in a block that is not selected, and take a handle of this block within 0.4 seconds, the block moves instead of changing its size. Wait a moment and take the handle again.
+
 ### Fixed
 
 - `x`, `y`, `w` and `h` can be changed from code, one by one or all at once. The block no longer imitates a mouse press for that: it does not become active and sends no `clicked`, `dragging` or `resizing` events. (#23, #125, #128, #139, #143, #149, #152, #166, #179, #182, #183, #187)

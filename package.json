@@ -1,6 +1,6 @@
 {
   "name": "vue-drag-resize",
-  "version": "3.0.0-rc.0",
+  "version": "3.0.0-rc.1",
   "description": "Vue 3 component for draggable and resizable elements: mouse, touch and keyboard, TypeScript, no dependencies",
   "keywords": [
     "vue",
