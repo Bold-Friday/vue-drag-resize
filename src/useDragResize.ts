@@ -115,6 +115,8 @@ const HANDLE_LABELS: Record<Handle, string> = {
 
 /** How long the keyboard must be quiet before the result is announced. */
 const ANNOUNCE_DELAY = 300;
+/** How long to wait for the click of a tap. The browser sends it later than the release of the finger, or not at all. */
+const TAP_CLICK_DELAY = 400;
 
 interface Point {
   x: number;
@@ -698,6 +700,35 @@ export function useDragResize(
     if (gesture === g) change(g, preview(g), event); // may be cancelled in the start event
   }
 
+  /** The press that selects the block is not over. The handles have just appeared under the pointer and must not take its click. */
+  const isSelecting = ref(false);
+  let selecting: AbortController | null = null;
+
+  function letClickThrough({ pointerId, pointerType }: PointerEvent) {
+    selecting?.abort();
+    const press = new AbortController();
+    selecting = press;
+    isSelecting.value = true;
+    const doc = root.value!.ownerDocument;
+    const end = () => {
+      press.abort();
+      doc.removeEventListener('click', end, true);
+      if (selecting === press) isSelecting.value = false; // otherwise the block is removed, or this is already another press
+    };
+    const on = (type: 'pointerdown' | 'pointermove' | 'pointerup' | 'pointercancel', handler: (event: PointerEvent) => void) =>
+      doc.addEventListener(type, (ev) => ev.pointerId === pointerId && handler(ev), { capture: true, signal: press.signal });
+    on('pointerup', () => {
+      press.abort();
+      doc.addEventListener('click', end, true);
+      // The click of a mouse comes in the same task. After a drag there is nothing to wait for.
+      setTimeout(end, pointerType === 'mouse' || gesture?.started ? 0 : TAP_CLICK_DELAY);
+    });
+    on('pointercancel', end);
+    // The release was lost, for example in a system menu.
+    on('pointerdown', end);
+    on('pointermove', (ev) => ev.pointerType === 'mouse' && ev.buttons === 0 && end());
+  }
+
   function onPointerdown(event: PointerEvent) {
     if (isGone()) return;
     const path = event.composedPath();
@@ -705,6 +736,8 @@ export function useDragResize(
     if (path.find((node) => blockElements.has(node)) !== root.value) return;
     // While one pointer is down, this is another finger.
     if (event === handlePress || listeners) return;
+    // Before the events: with `preventActiveBehavior` the owner may select the block in `clicked`.
+    if (!isActive.value) letClickThrough(event);
     setActiveByUser(true);
     if (event.button !== 0 || isRemoved) return;
     emit('clicked', event);
@@ -910,6 +943,8 @@ export function useDragResize(
     release();
     sendStop?.();
     listeners?.abort();
+    selecting?.abort();
+    selecting = null;
     stopWatching();
   });
 
@@ -964,7 +999,12 @@ export function useDragResize(
       ...(byKeyboard
         ? { tabindex: 0, role: 'button', 'aria-label': HANDLE_LABELS[handle] }
         : { 'aria-hidden': true as const }),
-      style: { touchAction: 'none', '--vdr-gap-x': `${gaps.value.x}px`, '--vdr-gap-y': `${gaps.value.y}px` } as CSSProperties,
+      style: {
+        touchAction: 'none',
+        pointerEvents: isSelecting.value ? 'none' : undefined,
+        '--vdr-gap-x': `${gaps.value.x}px`,
+        '--vdr-gap-y': `${gaps.value.y}px`,
+      } as CSSProperties,
       onPointerdown: (event: PointerEvent) => onHandlePointerdown(handle, event),
       onKeydown: (event: KeyboardEvent) => onKeydown(event, handle),
     };

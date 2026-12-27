@@ -490,6 +490,76 @@ describe('touch', () => {
   });
 });
 
+describe('the press that selects a block', () => {
+  const setup = (props: Record<string, unknown> = {}) => {
+    const mounted = mountBlock(props);
+    /** Whether a press goes through the handles. `tests/browser` checks where the click then lands. */
+    const isOpen = async () => {
+      await nextTick();
+      return mounted.handle('tl').style.pointerEvents === 'none';
+    };
+    return { ...mounted, isOpen };
+  };
+  const touch = { pointerType: 'touch' };
+
+  it('goes through the handles until its click', async () => {
+    const { el, isActive, isOpen } = setup();
+    expect(await isOpen()).toBe(false);
+    pointer(el, 'pointerdown', 5, 5, touch);
+    expect(await isOpen()).toBe(true);
+    expect(isActive()).toBe(true);
+    pointer(el, 'pointerup', 5, 5, touch);
+    expect(await isOpen()).toBe(true);
+    pointerClick(el, touch);
+    expect(await isOpen()).toBe(false);
+    // The block is selected now: the next press does not change the handles.
+    pointer(el, 'pointerdown', 5, 5, touch);
+    expect(await isOpen()).toBe(false);
+  });
+
+  it('does the same when the owner selects the block in `clicked`', async () => {
+    const { el, props, isActive, isOpen } = setup({ preventActiveBehavior: true });
+    props.onClicked = () => (props.isActive = true);
+    await nextTick();
+    pointer(el, 'pointerdown', 5, 5);
+    expect(await isOpen()).toBe(true);
+    expect(isActive()).toBe(true);
+  });
+
+  it('gives the handles back without a click: after a while, a cancel, a drag, or a lost release', async () => {
+    const press = (init = {}) => {
+      const mounted = setup();
+      pointer(mounted.el, 'pointerdown', 5, 5, init);
+      return mounted;
+    };
+    vi.useFakeTimers();
+    try {
+      const long = press(touch);
+      pointer(long.el, 'pointerup', 5, 5, touch);
+      vi.advanceTimersByTime(399);
+      expect(await long.isOpen()).toBe(true);
+      vi.advanceTimersByTime(1);
+      expect(await long.isOpen()).toBe(false);
+
+      const cancelled = press(touch);
+      pointer(cancelled.el, 'pointercancel', 5, 5, touch);
+      expect(await cancelled.isOpen()).toBe(false);
+
+      const dragged = press(touch);
+      pointer(dragged.el, 'pointermove', 50, 5, touch);
+      pointer(dragged.el, 'pointerup', 50, 5, touch);
+      vi.advanceTimersByTime(0);
+      expect(await dragged.isOpen()).toBe(false);
+
+      const lost = press();
+      pointer(document, 'pointermove', 6, 6, { buttons: 0 });
+      expect(await lost.isOpen()).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
 describe('default styles', () => {
   const page = () => document.implementation.createHTMLDocument();
 
