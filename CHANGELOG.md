@@ -17,7 +17,7 @@ Works with Vue 3.3 and newer. No dependencies.
 - `deactivated` is sent when another block is pressed. The handles are visible only when they work. An inactive block does not hide the handles of an active block inside it. (#31, #50, #77, #81)
 - A block that is smaller than `minw` or `minh` does not jump when it is resized. With `aspectRatio` the edge handles are not limited by the parent unless `parentLimitation` is on. The vertical position of the handles follows `parentScaleY`. (#61, #123)
 - `w="auto"` and `h="auto"` follow the size of the content, and such a block can be resized. (#41, #97, #115, #116, #126)
-- Works on a server and in Nuxt. (#121, #124)
+- Can be imported and rendered on a server without `window`. (#121, #124)
 - Works from a `<script>` tag and with `require()`. (#94, #150)
 
 ### Added
