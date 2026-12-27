@@ -207,7 +207,8 @@ export interface DragResizeProps {
   dragThreshold?: number;
   /**
    * Keyboard control. Arrows on the focused block move it, arrows on a focused handle resize it by that handle. The step is
-   * 1 pixel or one grid cell, with Shift 10 times more. Escape brings the block back to where it was.
+   * 1 pixel or one grid cell, with Shift 10 times more. Escape undoes everything that the keyboard has done since
+   * the focus came to the block, not only the last step. After a gesture of the pointer or after Escape it starts over.
    * @default true
    * @example :keyboard="false"
    */
@@ -219,7 +220,7 @@ export interface DragResizeProps {
    */
   ariaLabel?: string;
   /**
-   * Text that a screen reader says after the block was changed from the keyboard.
+   * Text of the announcement for screen readers. It is updated after the block was changed from the keyboard.
    * @default (rect) => `x ${rect.left}, y ${rect.top}, width ${rect.width}, height ${rect.height}`
    * @example :ariaValueText="(rect) => `${rect.width} by ${rect.height} pixels`"
    */
@@ -243,7 +244,7 @@ export interface DragResizeEmits {
   activated: [];
   /**
    * The block is no longer active.
-   * @example @deactivated="selectedId = null"
+   * @example @deactivated="isTextEdited = false"
    */
   deactivated: [];
   /**

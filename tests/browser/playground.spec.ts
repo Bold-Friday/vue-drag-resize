@@ -108,6 +108,28 @@ test('the end event of a key has the height of the text after it has wrapped', a
   await expect(area(page, 'log')).toHaveText(new RegExp(`^resizestop ${after.join(' ')}`));
 });
 
+test('a block whose text shows x: one arrow key at the edge gives one end and a few updates', async ({ page }) => {
+  const block = area(page, 'shows-x').locator('.vdr');
+  await block.click();
+  await block.press('ArrowRight');
+  await expect(area(page, 'log')).toContainText('dragstop');
+  // Many frames, so that the observer of the size has its say.
+  await page.evaluate(() => new Promise<void>((resolve) => {
+    let frames = 30;
+    const next = () => (--frames ? requestAnimationFrame(next) : resolve());
+    next();
+  }));
+  const updates = (await area(page, 'shown-updates').textContent())!.split(' ').map(Number);
+  expect(updates).toHaveLength(2);
+  expect(updates[0]).toBe(100);
+  expect(updates[1]).toBeLessThan(100);
+  expect((await area(page, 'log').textContent())!.match(/dragstop/g)).toHaveLength(1);
+  const [left, , width] = await boxIn(area(page, 'shows-x'), block);
+  expect(left).toBe(updates[1]);
+  await expect(area(page, 'log')).toContainText(`dragstop ${left} 20 ${width} 30`);
+  expect(left! + width!).toBeLessThanOrEqual(130);
+});
+
 test('Escape in the middle of a drag returns the block', async ({ page }) => {
   await dragBy(page, area(page, 'basic').locator('.vdr'), 70, 30, false);
   await expect(area(page, 'model')).toHaveText('90 50 200 100');

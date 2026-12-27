@@ -11,6 +11,8 @@ const parentWidth = ref(360);
 const clicks = reactive({ button: 0, link: 0 });
 const text = ref('');
 const log = ref<string[]>([]);
+const shownX = ref(99);
+const shownUpdates = ref<number[]>([]);
 const list = ref([1, 2, 3]);
 
 function note(name: string, rect?: DragResizeRect) {
@@ -102,6 +104,25 @@ function setAll() {
       <div class="area" data-test="auto">
         <VueDragResize :x="150" :y="20" w="auto" h="auto" :minw="20" :minh="10" @resizestop="note('resizestop', $event)">Size of the content</VueDragResize>
       </div>
+    </section>
+
+    <section>
+      <h2>auto width, the text shows x</h2>
+      <!-- No room for three digits at 100. Moved back to two digits, it must not jump forward again. -->
+      <div class="area" data-test="shows-x" style="width: 130px">
+        <VueDragResize
+          v-model:x="shownX"
+          :y="20"
+          w="auto"
+          :h="30"
+          :parentLimitation="true"
+          @update:x="shownUpdates.push($event)"
+          @dragstop="note('dragstop', $event)"
+        >
+          <span style="font: 20px monospace">{{ shownX }}</span>
+        </VueDragResize>
+      </div>
+      <output data-test="shown-updates">{{ shownUpdates.join(' ') }}</output>
     </section>
 
     <section>

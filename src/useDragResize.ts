@@ -304,13 +304,36 @@ export function useDragResize(
   const refused: Partial<Record<Side, number | 'auto'>> = {};
   /** The last size of the content while it was `auto`. */
   const measured = { w: 0, h: 0 };
-  /** Set from the moment something is sent until the owner has answered. */
-  let answer: Promise<void> | null = null;
+  /** Where the limits have put an `auto` block. It stays there when its content gets smaller, until the limits change. */
+  const held: Partial<Record<'x' | 'y', number>> = {};
+  let area: Bounds = { w: Infinity, h: Infinity };
+  /** From the moment something is sent until the owner has answered. */
+  let isAwaiting = false;
   /**
    * The block is being removed from the page. Any listener can do this, or cancel the gesture. So after every `emit`, whatever
    * still has to be done checks `isRemoved`, or `gesture`, which a removal clears too.
    */
   let isRemoved = false;
+  /** There is nothing to work with: every entry from the outside checks this first. An event may still reach a removed element. */
+  const isGone = () => isRemoved || !root.value;
+
+  /**
+   * What is put off until the next tick, by its kind. The number changes when what was put off has lost its meaning:
+   * - `size`: a newer request to measure;
+   * - `answer`: something newer was sent, only its answer counts;
+   * - `stop`: the end event was sent already;
+   * - `input`: the user has turned to something else, so a key of before must not act. A gesture of the pointer has started or
+   *   ended, was cancelled, the focus has left its place, or a method has moved the block.
+   */
+  const turn = { size: 0, answer: 0, stop: 0, input: 0 };
+
+  /** The only way to put something off. By then the world may be another one, so the kind has to be named. */
+  function later(kind: keyof typeof turn, action: () => void) {
+    const mine = turn[kind];
+    void nextTick(() => {
+      if (!isRemoved && turn[kind] === mine) action();
+    });
+  }
 
   let gesture: Gesture | null = null;
   let unlockSelection: (() => void) | null = null;
@@ -341,7 +364,12 @@ export function useDragResize(
       if (side === 'w' || side === 'h') {
         auto[side] = value === 'auto';
         // The real size can be measured only after the page is updated.
-        if (auto[side]) void nextTick(onLayoutChange);
+        if (auto[side]) {
+          turn.size++;
+          later('size', onLayoutChange);
+        }
+      } else {
+        delete held[side];
       }
       wanted = { ...wanted, [side]: value === 'auto' ? measured[side as 'w' | 'h'] : value };
       taken = true;
@@ -364,13 +392,23 @@ export function useDragResize(
     return opt('snapToGrid') ? { x: opt('gridX'), y: opt('gridY') } : { x: 0, y: 0 };
   }
 
-  function fit(value: Rect): Rect {
-    return fitRect(value, bounds(), opt('aspectRatio') && !auto.w && !auto.h);
+  /** What was asked for, inside the limits. */
+  function fit(): Rect {
+    const before = area;
+    area = bounds();
+    // Other limits, or a size in pixels: back to the place that was asked for.
+    if (!auto.w || area.w !== before.w) delete held.x;
+    if (!auto.h || area.h !== before.h) delete held.y;
+    const next = fitRect({ ...wanted, ...held }, area, opt('aspectRatio') && !auto.w && !auto.h);
+    // The size of the content may depend on the place, for example if it shows `x`. Going back would never end then.
+    if (auto.w) held.x = next.x;
+    if (auto.h) held.y = next.y;
+    return next;
   }
 
   /** Shows what was asked for, fitted into the parent, and tells `v-model` about every side that is new to it. */
   function settle() {
-    const next = fit(wanted);
+    const next = fit();
     rect.value = next;
     let sent = false;
     for (const side of SIDES) {
@@ -378,18 +416,18 @@ export function useDragResize(
       const value = isAuto(side) ? 'auto' : Math.round(next[side]) + 0;
       if (value === refused[side]) continue;
       refused[side] = undefined; // the block has another number now: the old refusal says nothing about the next time
-      if (value === known[side] || next[side] === known[side]) continue;
+      if (value === known[side] || (value !== 'auto' && next[side] === known[side])) continue;
       known[side] = value;
       sent = true;
       (emit as (event: string, value: Size) => void)(`update:${side}`, value);
     }
     if (!sent) return;
-    const own: Promise<void> = nextTick(() => {
-      if (answer !== own) return; // something was sent after this, its answer is still on the way
-      answer = null;
+    isAwaiting = true;
+    turn.answer++;
+    later('answer', () => {
+      isAwaiting = false;
       obeyOwner();
     });
-    answer = own;
   }
 
   /** Changes only the given sides. */
@@ -397,14 +435,17 @@ export function useDragResize(
     const merged = withSides({ rect: wanted, auto }, sides, next);
     wanted = merged.rect;
     Object.assign(auto, merged.auto);
-    for (const side of sides) refused[side] = undefined;
+    for (const side of sides) {
+      refused[side] = undefined;
+      if (side === 'x' || side === 'y') delete held[side];
+    }
     settle();
   }
 
   /** The parent or the content has a new size. */
   function onLayoutChange() {
-    if (!root.value) return;
-    const parent = root.value.parentElement;
+    if (isGone()) return;
+    const parent = root.value!.parentElement;
     const el = content.value;
     parentSize.value = { w: parent?.clientWidth ?? 0, h: parent?.clientHeight ?? 0 };
     if (el && auto.w) wanted = { ...wanted, w: (measured.w = el.offsetWidth) };
@@ -463,7 +504,7 @@ export function useDragResize(
   );
 
   function onFocus(event: FocusEvent) {
-    if (opt('preventActiveBehavior')) return;
+    if (isGone() || opt('preventActiveBehavior')) return;
     deselectOthers((event.currentTarget as Element).ownerDocument, event);
     setActive(true, true);
   }
@@ -544,29 +585,34 @@ export function useDragResize(
   function finish(event?: GestureEvent, afterAnswer = false) {
     const g = gesture;
     release();
+    if (g?.pointer) turn.input++;
     if (!g?.started) return;
     if (g.pointer) escapeTo = null;
     const send = () => {
       sendStop = null;
+      turn.stop++;
       if (g.kind === 'drag') emit('dragstop', outerRect(), event);
       else emit('resizestop', outerRect(), event);
     };
     if (!afterAnswer) return send();
     sendStop = send;
     let shown = rect.value;
+    // The first one may move the block, and the content may depend on its place. After the second one it is as it is.
+    let measurements = 2;
     const wait = () => {
-      if (sendStop !== send) return; // sent by the next gesture or by the removal of the block
-      const isLate = (auto.w || auto.h) && rect.value !== shown; // the page does not have the last numbers yet
+      const isAutoSized = auto.w || auto.h;
+      const isLate = isAutoSized && rect.value !== shown; // the page does not have the last numbers yet
       shown = rect.value;
-      if ((auto.w || auto.h) && !isLate && !answer) onLayoutChange();
-      if (sendStop !== send) return;
-      if (isLate || answer) void nextTick(wait);
+      if (isAutoSized && !isLate && !isAwaiting && measurements-- > 0) onLayoutChange();
+      if (sendStop !== send) return; // by a listener of `update:x`
+      if (isLate || isAwaiting) later('stop', wait);
       else send();
     };
-    void nextTick(wait);
+    later('stop', wait);
   }
 
   function cancelGesture(event?: GestureEvent) {
+    turn.input++;
     const g = gesture;
     if (g?.started) apply(g.sides, g.start);
     if (gesture === g) finish(event, true); // a listener of `update:x` may have ended it
@@ -604,6 +650,7 @@ export function useDragResize(
     const id = event.pointerId;
     const g = createGesture({ kind, handle, dx: 0, dy: 0, sides: SIDES, pointer: { ...pointOf(event), id, target } });
     gesture = g;
+    turn.input++;
 
     listeners = new AbortController();
     const { signal } = listeners;
@@ -652,6 +699,7 @@ export function useDragResize(
   }
 
   function onPointerdown(event: PointerEvent) {
+    if (isGone()) return;
     const path = event.composedPath();
     // With nested blocks only the one closest to the target reacts.
     if (path.find((node) => blockElements.has(node)) !== root.value) return;
@@ -664,14 +712,14 @@ export function useDragResize(
   }
 
   function onHandlePointerdown(handle: Handle, event: PointerEvent) {
-    if (event.button !== 0) return;
+    if (isGone() || event.button !== 0) return;
     handlePress = event;
     if (canResize(handle) && !listeners) press('resize', event, handle);
   }
 
   /** Otherwise the browser would start its own drag of an image or a link and take the pointer away. */
   function onNativeDragstart(event: DragEvent) {
-    if (canDrag() && isDragArea(event.target as Element)) event.preventDefault();
+    if (!isGone() && canDrag() && isDragArea(event.target as Element)) event.preventDefault();
   }
 
   // --- Keyboard -------------------------------------------------------------------------------------------------------
@@ -680,8 +728,13 @@ export function useDragResize(
   let escapeTo: Pick<Gesture, 'sides' | 'start'> | null = null;
 
   function onFocusin(event: FocusEvent) {
+    if (isGone()) return;
     // Moving between the block and its own handles is not a new visit.
     if (!root.value!.contains(event.relatedTarget as Node | null)) escapeTo = null;
+  }
+
+  function onFocusout() {
+    turn.input++;
   }
 
   /** Escape while the pointer is down. */
@@ -715,12 +768,12 @@ export function useDragResize(
   }
 
   function pressKey(event: KeyboardEvent, handle?: Handle) {
-    if (!opt('keyboard') || !isActive.value || gesture || isRemoved) return;
+    if (!opt('keyboard') || !isActive.value || gesture || isGone()) return;
     /** A step starts from what the owner has accepted. Only code can send two keys before the answer to the first one. */
     const isTooEarly = () => {
       if (!sendStop) return false;
       event.preventDefault();
-      void nextTick(() => pressKey(event, handle));
+      later('input', () => pressKey(event, handle));
       return true;
     };
 
@@ -783,7 +836,7 @@ export function useDragResize(
 
   function updateTouchHandles() {
     const { dragHandle } = toValue(options);
-    const matches = dragHandle && canDrag() ? root.value!.querySelectorAll<HTMLElement>(dragHandle) : [];
+    const matches = dragHandle && root.value && canDrag() ? root.value.querySelectorAll<HTMLElement>(dragHandle) : [];
     // The same rule as for a press: what is inside a nested block belongs to that block.
     const found = new Set([...matches].filter((el) => closestBlock(el) === root.value));
     for (const [el, undo] of touchHandles) {
@@ -806,11 +859,13 @@ export function useDragResize(
 
   const methods: DragResizeMethods = {
     moveTo(x, y) {
-      if (gesture?.started) return;
+      if (isRemoved || gesture?.started) return;
+      turn.input++;
       apply(MOVED.both, { rect: { ...rect.value, x, y }, auto });
     },
     resizeTo(w, h) {
-      if (gesture?.started) return;
+      if (isRemoved || gesture?.started) return;
+      turn.input++;
       apply(['w', 'h'], { rect: { ...rect.value, w: Math.max(0, w), h: Math.max(0, h) }, auto: { w: false, h: false } });
     },
     cancel: () => cancelGesture(),
@@ -883,6 +938,7 @@ export function useDragResize(
       onKeydown: (event: KeyboardEvent) => onKeydown(event),
       onFocus,
       onFocusin,
+      onFocusout,
       onDragstart: onNativeDragstart,
     };
   });
