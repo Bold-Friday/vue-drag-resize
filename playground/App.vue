@@ -2,7 +2,7 @@
 /** Page for manual checks and for the tests in a real browser (`npm run test:browser`). */
 import { reactive, ref } from 'vue';
 import Headless from '../examples/headless.vue';
-import VueDragResize, { type DragResizeRect } from '../src';
+import VueDragResize, { type DragResizeRect, type Size } from '../src';
 
 const model = reactive({ x: 20, y: 20, w: 200, h: 100, isActive: false });
 const nested = reactive({ x: 20, y: 20 });
@@ -14,6 +14,9 @@ const log = ref<string[]>([]);
 const shownX = ref(99);
 const shownUpdates = ref<number[]>([]);
 const list = ref([1, 2, 3]);
+const LONG = 'A long text at the start';
+const edge = reactive<{ x: number; y: number; w: Size; text: string }>({ x: 0, y: 0, w: 'auto', text: LONG });
+const edgeUpdates = ref<string[]>([]);
 
 function note(name: string, rect?: DragResizeRect) {
   log.value = [`${name} ${rect ? Object.values(rect).join(' ') : ''}`, ...log.value].slice(0, 12);
@@ -170,6 +173,29 @@ function setAll() {
           <input data-test="corner-checkbox" type="checkbox" class="corner" style="left: 0; bottom: 0" />
         </VueDragResize>
       </div>
+    </section>
+
+    <section>
+      <h2>auto size, a new text and a new place together</h2>
+      <div class="area" data-test="edge">
+        <VueDragResize
+          v-model:x="edge.x"
+          v-model:y="edge.y"
+          :w="edge.w"
+          h="auto"
+          :parentLimitation="true"
+          @update:x="edgeUpdates.push(`x ${$event}`)"
+          @update:y="edgeUpdates.push(`y ${$event}`)"
+        >
+          <span style="white-space: pre">{{ edge.text }}</span>
+        </VueDragResize>
+      </div>
+      <button data-test="edge-right" @click="Object.assign(edge, { x: 300, text: 'Short' })">Short, to the right</button>
+      <button data-test="edge-bottom" @click="Object.assign(edge, { y: 170, text: 'Short' })">Short, to the bottom</button>
+      <button data-test="edge-tall" @click="Object.assign(edge, { x: 0, y: 0, text: 'Four\nlines\nof\ntext' })">Four lines</button>
+      <button data-test="edge-number" @click="Object.assign(edge, { x: 300, w: 50, text: 'Short' })">Width 50</button>
+      <button data-test="edge-auto" @click="edge.w = 'auto'">Width auto</button>
+      <output data-test="edge-model">{{ edge.x }} {{ edge.y }} {{ edgeUpdates.join(', ') }}</output>
     </section>
 
     <section>

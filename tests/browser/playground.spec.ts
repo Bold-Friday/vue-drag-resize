@@ -175,6 +175,28 @@ test('a block whose text shows x: one arrow key at the edge gives one end and a 
   expect(left! + width!).toBeLessThanOrEqual(130);
 });
 
+test('auto size: a shorter text and a new place in one update, at the right and at the bottom edge', async ({ page }) => {
+  const parent = area(page, 'edge');
+  const place = async () => (await boxIn(parent, parent.locator('.vdr'))).slice(0, 2);
+  await area(page, 'edge-right').click();
+  await expect(area(page, 'edge-model')).toHaveText('300 0');
+  expect(await place()).toEqual([300, 0]);
+  await area(page, 'edge-tall').click();
+  await expect(area(page, 'edge-model')).toHaveText('0 0');
+  await area(page, 'edge-bottom').click();
+  await expect(area(page, 'edge-model')).toHaveText('0 170');
+  expect(await place()).toEqual([0, 170]);
+});
+
+test('auto size: a return to auto at the right edge does not count with the old width', async ({ page }) => {
+  const parent = area(page, 'edge');
+  await area(page, 'edge-number').click();
+  await area(page, 'edge-auto').click();
+  await expect(parent.locator('.vdr-content')).toHaveAttribute('style', /width: auto/);
+  await expect(area(page, 'edge-model')).toHaveText('300 0');
+  expect((await boxIn(parent, parent.locator('.vdr'))).slice(0, 2)).toEqual([300, 0]);
+});
+
 test('Escape in the middle of a drag returns the block', async ({ page }) => {
   await dragBy(page, area(page, 'basic').locator('.vdr'), 70, 30, false);
   await expect(area(page, 'model')).toHaveText('90 50 200 100');

@@ -308,6 +308,8 @@ export function useDragResize(
   const measured = { w: 0, h: 0 };
   /** Where the limits have put an `auto` block. It stays there when its content gets smaller, until the limits change. */
   const held: Partial<Record<'x' | 'y', number>> = {};
+  /** The page is about to be updated, and `measured` may be the size of before. The place is not final: not held and not sent. */
+  let isOutdated = false;
   let area: Bounds = { w: Infinity, h: Infinity };
   /** From the moment something is sent until the owner has answered. */
   let isAwaiting = false;
@@ -365,11 +367,6 @@ export function useDragResize(
       known[side] = value;
       if (side === 'w' || side === 'h') {
         auto[side] = value === 'auto';
-        // The real size can be measured only after the page is updated.
-        if (auto[side]) {
-          turn.size++;
-          later('size', onLayoutChange);
-        }
       } else {
         delete held[side];
       }
@@ -403,8 +400,8 @@ export function useDragResize(
     if (!auto.h || area.h !== before.h) delete held.y;
     const next = fitRect({ ...wanted, ...held }, area, opt('aspectRatio') && !auto.w && !auto.h);
     // The size of the content may depend on the place, for example if it shows `x`. Going back would never end then.
-    if (auto.w) held.x = next.x;
-    if (auto.h) held.y = next.y;
+    if (auto.w && !isOutdated) held.x = next.x;
+    if (auto.h && !isOutdated) held.y = next.y;
     return next;
   }
 
@@ -415,6 +412,7 @@ export function useDragResize(
     let sent = false;
     for (const side of SIDES) {
       if (rect.value !== next || isRemoved) break; // a listener has changed the block again, or removed it
+      if (isOutdated && ((side === 'x' && auto.w) || (side === 'y' && auto.h))) continue;
       const value = isAuto(side) ? 'auto' : Math.round(next[side]) + 0;
       if (value === refused[side]) continue;
       refused[side] = undefined; // the block has another number now: the old refusal says nothing about the next time
@@ -432,8 +430,25 @@ export function useDragResize(
     });
   }
 
+  /** The same for a command from code. The content may change in the same update, so an `auto` side is measured after it. */
+  function settleCommand() {
+    isOutdated = auto.w || auto.h;
+    settle();
+    if (isOutdated) measureLater();
+  }
+
+  function measureLater() {
+    turn.size++;
+    later('size', () => {
+      const { x, y } = rect.value;
+      onLayoutChange();
+      // The content may show the place. If it is now as large as in the last frame, the observer says nothing.
+      if (isAwaiting || rect.value.x !== x || rect.value.y !== y) measureLater();
+    });
+  }
+
   /** Changes only the given sides. */
-  function apply(sides: Side[], next: Snapshot) {
+  function apply(sides: Side[], next: Snapshot, show = settle) {
     const merged = withSides({ rect: wanted, auto }, sides, next);
     wanted = merged.rect;
     Object.assign(auto, merged.auto);
@@ -441,7 +456,7 @@ export function useDragResize(
       refused[side] = undefined;
       if (side === 'x' || side === 'y') delete held[side];
     }
-    settle();
+    show();
   }
 
   /** The parent or the content has a new size. */
@@ -450,6 +465,7 @@ export function useDragResize(
     const parent = root.value!.parentElement;
     const el = content.value;
     parentSize.value = { w: parent?.clientWidth ?? 0, h: parent?.clientHeight ?? 0 };
+    isOutdated = false;
     if (el && auto.w) wanted = { ...wanted, w: (measured.w = el.offsetWidth) };
     if (el && auto.h) wanted = { ...wanted, h: (measured.h = el.offsetHeight) };
     settle();
@@ -467,13 +483,13 @@ export function useDragResize(
 
   /** What the owner did not accept is undone. If this has moved another side, the owner is told about that side. */
   function obeyOwner() {
-    if (takeProps(SIDES.filter(isControlled), true)) settle();
+    if (takeProps(SIDES.filter(isControlled), true)) settleCommand();
   }
 
   watch(
     () => SIDES.map(sideProp),
     (now, before) => {
-      if (takeProps(SIDES.filter((_, i) => !Object.is(now[i], before[i])))) settle();
+      if (takeProps(SIDES.filter((_, i) => !Object.is(now[i], before[i])))) settleCommand();
     },
   );
 
@@ -482,7 +498,7 @@ export function useDragResize(
     ([limited], [wasLimited]) => {
       // When the limit is lifted, the block stays where it is seen now.
       if (wasLimited && !limited) wanted = rect.value;
-      settle();
+      settleCommand();
     },
   );
 
@@ -894,7 +910,7 @@ export function useDragResize(
     moveTo(x, y) {
       if (isRemoved || gesture?.started) return;
       turn.input++;
-      apply(MOVED.both, { rect: { ...rect.value, x, y }, auto });
+      apply(MOVED.both, { rect: { ...rect.value, x, y }, auto }, settleCommand);
     },
     resizeTo(w, h) {
       if (isRemoved || gesture?.started) return;

@@ -1,9 +1,9 @@
 /**
  * Mistakes that were found in the sixth review of the code before the stable 3.0. W01-W05 are their numbers in that review.
  *
- * They are not fixed yet, so every test is marked `it.fails`: it describes the right behavior and has to fail for now.
- * When the mistake is fixed, the marked test turns red. Then change `it.fails` to `it`.
- * R3 and R4 are the two pieces of work for 3.0.0-rc.1 that they wait for.
+ * W01 is fixed. The others are not, so their tests are marked `it.fails`: each describes the right behavior and has to fail
+ * for now. When the mistake is fixed, the marked test turns red. Then change `it.fails` to `it`.
+ * R4 is the piece of work for 3.0.0-rc.1 that they wait for.
  */
 import { describe, expect, it, vi } from 'vitest';
 import { h, nextTick, ref } from 'vue';
@@ -18,8 +18,8 @@ function press(el: Element, key = 'ArrowRight') {
   el.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
 }
 
-describe('waits for R3, blocks with an `auto` size', () => {
-  it.fails('W01: a return to `auto` does not move a block at the right edge by its old width', async () => {
+describe('blocks with an `auto` size', () => {
+  it('W01: a return to `auto` does not move a block at the right edge by its old width', async () => {
     layout.content.w = 200;
     const b = mountBlock({ x: 0, w: 'auto', parentLimitation: true });
     models(b.props, 'x', 'w');
@@ -36,7 +36,7 @@ describe('waits for R3, blocks with an `auto` size', () => {
     expect([b.props.x, b.box()[0], content.offsetWidth]).toEqual([400, 400, 100]);
   });
 
-  it.fails('W01: a shorter text and a new position in one update fit at the edge', async () => {
+  it('W01: a shorter text and a new position in one update fit at the edge', async () => {
     const text = ref('a long text');
     layout.content.w = 200;
     const b = mountBlock({ x: 0, w: 'auto', parentLimitation: true }, () => h('span', text.value));
@@ -48,6 +48,119 @@ describe('waits for R3, blocks with an `auto` size', () => {
     await resizeContent(100, 40);
     await drain();
     expect([b.box()[0], b.props.x]).toEqual([400, 400]);
+  });
+
+  /** The content takes 10 pixels for a letter, as soon as the page has the text. Nothing tells the block about it. */
+  async function mountText(props: Record<string, unknown>, text: () => string, model: boolean) {
+    const b = mountBlock({ parentLimitation: true, ...props }, () => h('span', { class: 'value' }, text()));
+    const content = b.el.querySelector<HTMLElement>('.vdr-content')!;
+    const get = () => content.querySelector('.value')!.textContent!.length * 10;
+    Object.defineProperties(content, { offsetWidth: { configurable: true, get }, offsetHeight: { configurable: true, get } });
+    if (model) models(b.props, 'x', 'y');
+    await drain();
+    await resizeContent(0, 0);
+    await drain();
+    return b;
+  }
+  const LONG = 'x'.repeat(20);
+  const SHORT = 'x'.repeat(10);
+
+  // The parent is 500 × 400. The last place for the short text is 400 × 300, for the long one 300 × 200.
+  for (const [side, size, place, last] of [['x', 'w', 400, 300], ['y', 'h', 300, 200]] as const) {
+    for (const model of [true, false]) {
+      const how = `${side}, ${model ? 'v-model' : 'plain props'}`;
+      const at = (b: ReturnType<typeof mountBlock>) => b.box()[side === 'x' ? 0 : 1];
+
+      it(`W01: a shorter text and a new place from a prop, ${how}`, async () => {
+        const text = ref(LONG);
+        const b = await mountText({ [side]: 0, [size]: 'auto' }, () => text.value, model);
+        text.value = SHORT;
+        b.props[side] = place;
+        await drain();
+        expect([at(b), b.sent(`update:${side}`)]).toEqual([place, []]);
+      });
+
+      it(`W01: moveTo() and a shorter text, in any order, ${how}`, async () => {
+        for (const isTextFirst of [true, false]) {
+          const text = ref(LONG);
+          const b = await mountText({ [side]: 0, [size]: 'auto' }, () => text.value, model);
+          if (isTextFirst) text.value = SHORT;
+          b.vm.moveTo(side === 'x' ? place : 0, side === 'y' ? place : 0);
+          if (!isTextFirst) text.value = SHORT;
+          await drain();
+          expect([at(b), b.sent(`update:${side}`)]).toEqual([place, [[place]]]);
+        }
+      });
+
+      it(`W01: a longer text and a new place give one correction, ${how}`, async () => {
+        const text = ref(SHORT);
+        const b = await mountText({ [side]: 0, [size]: 'auto' }, () => text.value, model);
+        text.value = LONG;
+        b.props[side] = place + 50;
+        await drain();
+        expect([at(b), b.sent(`update:${side}`)]).toEqual([last, [[last]]]);
+      });
+    }
+  }
+
+  it('W01: a shorter text together with other limits', async () => {
+    const text = ref(LONG);
+    const b = await mountText({ x: 450, w: 'auto', parentW: 500 }, () => text.value, true);
+    expect(b.props.x).toBe(300);
+    text.value = SHORT;
+    b.props.parentW = 520;
+    await drain();
+    expect([b.box()[0], b.props.x]).toEqual([420, 420]);
+
+    const free = await mountText({ x: 400, w: 'auto', parentLimitation: false }, () => text.value, true);
+    text.value = 'x';
+    await drain();
+    text.value = SHORT;
+    free.props.parentLimitation = true;
+    await drain();
+    expect([free.box()[0], free.sent('update:x')]).toEqual([400, []]);
+  });
+
+  it('W01: after a new place the block still follows a parent that gets smaller and larger', async () => {
+    const text = ref(LONG);
+    const b = await mountText({ x: 0, w: 'auto' }, () => text.value, true);
+    text.value = SHORT;
+    b.props.x = 400;
+    await drain();
+    await resizeParent(420, 400);
+    await drain();
+    expect([b.box()[0], b.props.x]).toEqual([320, 320]);
+    await resizeParent(500, 400);
+    await drain();
+    expect([b.box()[0], b.props.x]).toEqual([400, 400]);
+  });
+
+  it('W01: a text that shows x goes back once after a new x from code', async () => {
+    const shown = ref(99);
+    const b = await mountText({ x: 99, w: 'auto', parentW: 120 }, () => String(shown.value), false);
+    b.props['onUpdate:x'] = (x: number) => (b.props.x = shown.value = x);
+    await drain();
+    const before = b.sent('update:x').length;
+    b.props.x = shown.value = 100;
+    await drain();
+    for (let i = 0; i < 5; i++) await resizeContent(0, 0);
+    await drain();
+    expect([b.box()[0], b.sent('update:x').slice(before)]).toEqual([90, [[90]]]);
+  });
+
+  it('W01: a correction that brings the text back to its size in the last frame is measured too', async () => {
+    const shown = ref(280);
+    // 65 pixels at 280 and 271, 40 at 320. The parent is 311 wide.
+    const b = await mountText({ x: 0, w: 'auto', parentW: 311 }, () => String(shown.value), false);
+    const content = b.el.querySelector<HTMLElement>('.vdr-content')!;
+    Object.defineProperty(content, 'offsetWidth', { get: () => (content.textContent!.includes('320') ? 40 : 65) });
+    b.props['onUpdate:x'] = (x: number) => (b.props.x = shown.value = x);
+    await resizeContent(0, 0);
+    await drain();
+    // No report from the observer: for it nothing has changed.
+    b.props.x = shown.value = 320;
+    await drain();
+    expect([b.box()[0], b.props.x, content.offsetWidth]).toEqual([246, 246, 65]);
   });
 });
 
