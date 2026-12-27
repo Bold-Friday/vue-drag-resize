@@ -1,0 +1,165 @@
+# Maintaining
+
+For the people who release the library and keep the repository. How to run the project and send a change: [CONTRIBUTING.md](CONTRIBUTING.md).
+
+- [Before a release](#before-a-release)
+- [Settings of the repository](#settings-of-the-repository)
+- [Day of the release candidate](#day-of-the-release-candidate)
+- [Switch day](#switch-day)
+- [Address of the demo](#address-of-the-demo)
+- [Check of the packed library](#check-of-the-packed-library)
+- [What the tests do not prove](#what-the-tests-do-not-prove)
+- [Known limits](#known-limits)
+- [Decisions](#decisions)
+- [Tools](#tools)
+
+## Before a release
+
+In this order, one at a time:
+
+```bash
+npm ci
+npm run typecheck
+npm test              # builds the package first
+npm run lint:pkg
+npm run test:browser  # gestures in the Chrome that is installed on the computer
+npm run demo:build && node demo/check.mjs
+npm run check:pack    # new Vite and Nuxt projects; about 1 GB on the disk while it runs
+```
+
+After any change in the documentation or in `examples/` run `npm run docs:llms`: it puts the examples into the pages and builds `llms-full.txt`. If you forget, `npm test` fails.
+
+A release has two steps. A tag `v*` starts `release.yml`, which puts the version into the npm queue. A maintainer then approves it with 2FA on npmjs.com, tab "Staged Packages".
+
+- The dist-tag comes only from `publishConfig.tag` in `package.json`. It is always `next`, for stable versions too. `latest` is moved by hand.
+- **npm may print "with tag latest" in the log of the workflow.** By the source of npm 11.21.3 it prints the default and sends the tag from `publishConfig`. Look at the tag in "Staged Packages" before you approve.
+- `release.yml` fails if `latest` is not the version in its `EXPECTED_LATEST`.
+
+## Settings of the repository
+
+Parts of `.github` do not work without them:
+
+- **Pages**, Source: GitHub Actions. For `demo.yml`.
+- **Discussions**: on. `ISSUE_TEMPLATE/config.yml` and `CONTRIBUTING.md` lead there.
+- **Private vulnerability reporting**: on. `SECURITY.md` leads there.
+- The labels `bug` and `enhancement` must exist: the issue forms set them.
+- `demo-check.yml` runs on a schedule only from the default branch.
+
+On npmjs.com the trusted publisher of the package is this repository and `release.yml`, without an environment.
+
+## Day of the release candidate
+
+`SWITCH_DATE` is the date before which plain `npm i vue-drag-resize` does not move to 3.x. It is in `README.md` and `README.zh-CN.md`, and from there in the generated `llms-full.txt` and `demo/public/llms-full.txt`. On macOS:
+
+```bash
+SWITCH=$(date -v+14d +%F)
+perl -pi -e "s/SWITCH_DATE/$SWITCH/g" README.md README.zh-CN.md
+npm run docs:llms
+git grep -n SWITCH_DATE -- ':!MAINTAINING.md'   # nothing
+```
+
+Do it before the tag: the README on npm is the one from the package.
+
+## Switch day
+
+The day when `latest` moves to 3.x. The install command with `@next` is in `README.md`, `README.zh-CN.md`, `MIGRATION.md`, `docs/guide.md`, `llms.txt`, `examples/script-tag.html`, `demo/src/App.vue`, `demo/index.html` and in the generated `llms-full.txt` and `demo/public/llms*.txt`. The notes about the release candidate stand between `<!-- rc -->` and `<!-- /rc -->`.
+
+This removes the notes and `@next`, and puts `@3` into the address on jsDelivr:
+
+```bash
+git grep -lE 'vue-drag-resize@next|<!-- rc -->|\^3\.0\.0-rc\.[0-9]+' -- ':!MAINTAINING.md' | xargs perl -0pi -e '
+  s#<!-- rc -->.*?<!-- /rc -->\n\n?##gs;
+  s#npm/vue-drag-resize\@next#npm/vue-drag-resize\@3#g;
+  s#vue-drag-resize\@next#vue-drag-resize#g;
+  s#\^3\.0\.0-rc\.[0-9]+#^3.0.0#g'
+npm run docs:llms
+git grep -n '@next' -- ':!MAINTAINING.md'       # nothing
+```
+
+By hand:
+
+- before the release: in `CHANGELOG.md` write the date instead of "(not released yet)";
+- after `latest` has moved: in `.github/workflows/release.yml` change `EXPECTED_LATEST` from `1.5.4` to `3.0.0`.
+
+## Address of the demo
+
+`https://bold-friday.github.io/vue-drag-resize/` is in `README.md`, `README.zh-CN.md`, `llms.txt`, `package.json` (`homepage`), `.github/workflows/demo-check.yml`, `docs/outreach/release-note.md` and in the generated `llms-full.txt` and `demo/public/llms*.txt`. To change it:
+
+```bash
+git grep -l 'https://bold-friday.github.io/vue-drag-resize/' -- ':!MAINTAINING.md' |
+  xargs perl -pi -e 's#https://bold-friday\.github\.io/vue-drag-resize/#https://NEW-ADDRESS/#g'
+npm run docs:llms
+```
+
+The paths in the built demo are relative, so it works from any folder. A known folder can be set: `DEMO_BASE=/vue-drag-resize/ npm run demo:build`.
+
+`demo-check.yml` looks for `data-vdr-demo="ok"` in the HTML. It is there even when the script of the page is broken: that is what `node demo/check.mjs` is for.
+
+## Check of the packed library
+
+`npm run check:pack` installs the archive into a new Vite project and a new Nuxt project, checks the types, builds both and opens them in Chrome. For Nuxt it also checks the HTML from the server and the page without JavaScript. Then it takes the styles out of the archive and repeats: now the check has to fail.
+
+It uses `nuxt generate`. A running server after `nuxt build` is not checked. `node scripts/check-pack.mjs vite` checks only one of the two.
+
+## What the tests do not prove
+
+`npm test` runs in happy-dom, which has no layout. `tests/setup.ts` replaces the size of the parent and of the content, `ResizeObserver` (a test calls it) and `setPointerCapture` (only recorded).
+
+`npm run test:browser` and `node demo/check.mjs` run in desktop Chrome. Touch there is emulated.
+
+Nobody has checked yet, and only a person can:
+
+- Safari on an iPhone and Chrome on Android: scrolling, a long press, the area of 44 pixels, a tap on a checkbox and a link inside a block;
+- Safari and Firefox on a computer: pointer capture, the click after a drag, text selection;
+- screen readers: VoiceOver, NVDA. NVDA may keep the arrow keys for itself in its reading mode;
+- a pen;
+- a site with a strict Content Security Policy;
+- the file from jsDelivr. The same file from the disk is checked.
+
+When you have checked something, change this list and [docs/accessibility.md](docs/accessibility.md).
+
+## Known limits
+
+- The labels of the handles and the description of the block for screen readers are only in English. There is no prop for a translation.
+- If an application corrects a coordinate not in the listener of `update:x` but later, for example in a `watch` with `flush: 'post'`, the correction looks like a separate change made during the gesture. It wins when the gesture ends.
+- On a block smaller than 16 pixels the handles overlap: they do not get smaller than 8 pixels.
+- A corner handle takes 12 pixels inside the block. If a selection of text ends there, Chrome drops it. A padding inside the block helps.
+- `useDragResize()` is not in the file for the `<script>` tag: the global `VueDragResize` is only the component.
+
+## Decisions
+
+Compatibility:
+
+- The names of props, events and old CSS classes do not change. New names are added next to them.
+- The branches `master` (1.x) and `vue3` (2.x) are frozen, but stay: some projects install from them.
+- `peerDependencies` has the oldest Vue on which all tests pass. `ci.yml` checks it.
+
+Values and `v-model`:
+
+- For every side the component remembers the last number that the owner has: received from it or sent to it. A new value is compared with that number. So 10 → 20 → 10 brings the block back to 10, and a 10 that comes back while the exact value is 10.4 changes nothing. If the application itself sets 10.4 and then 10, that is a change.
+- If both `x` and `update:x` are bound, the owner has the last word. When it has not stored the new number, the block returns after the gesture. Vue's `defineModel()` works in the same way.
+- `minw`, `minh`, `maxw`, `maxh` and the grid limit the user, not the code. `moveTo()` and `resizeTo()` behave as a change of props and do nothing during a gesture.
+- A block that was moved because the parent got smaller returns when there is room again. Without it a window that opens with an animation from zero height would flatten its blocks.
+
+Gestures:
+
+- A press on a nested block does not change the active state of the outer one.
+- `activated` is sent for a block that appears active, `deactivated` is not sent for one that appears inactive.
+- A resize starts with the first movement. `dragThreshold` is only for dragging.
+- Every arrow key is a complete gesture. Escape from the keyboard sends the same three events, so that an application that saves in `dragstop` learns about the return.
+- `pointercancel` ends the gesture where it is.
+- `touch-action` is not set on the body of an inactive block with `preventActiveBehavior`: it cannot be dragged.
+- The press areas of the handles grow outwards on touch screens. Otherwise a small block could not be grabbed.
+
+Size and package:
+
+- `w="auto"` is `max-content`, limited by the parent. Plain `auto` would squeeze the block near the right edge.
+- When only the width of an `auto` block is resized, the height stays `auto`.
+- `dist/style.css` is not minified: bundlers do it.
+
+## Tools
+
+- TypeScript stays on 6 until `vue-tsc` works with 7. `dependabot.yml` skips the major version for this reason.
+- The type of the component is written by hand (`VueDragResizeComponent` in `src/types.ts`). The generated `DefineComponent` does not fit Vue 3.3 and 3.4, and the component silently becomes `any` there.
+- `attw` reports any CSS in `exports`, so `style.css` is excluded in `lint:pkg`. `style.d.ts` lies next to it for TypeScript.
+- `publint` suggests `engines.node`. It is left out on purpose: the library runs in browsers.
