@@ -3,13 +3,18 @@
 In most projects it is enough to change the version. The props and events have the same names, types and default values.
 
 ```bash
-npm install vue-drag-resize@3
+npm i vue-drag-resize@next
 ```
 
-| Your Vue | Version of vue-drag-resize |
-| --- | --- |
-| 3.3 or newer | 3.x |
-| 2.x | 1.5.4 |
+| Your Vue | Version of vue-drag-resize | Install |
+| --- | --- | --- |
+| 3.3 or newer | 3.x | `npm i vue-drag-resize@next` |
+| 2.x | 1.5.4, frozen | `npm i vue-drag-resize@vue2` |
+
+- [From 1.x (Vue 2)](#from-1x-vue-2)
+- [From 2.x (Vue 3)](#from-2x-vue-3)
+- [Coming from a fork or from `vue-drag-resize/src`](#coming-from-a-fork-or-from-vue-drag-resizesrc)
+- [What behaves differently](#what-behaves-differently)
 
 ## From 1.x (Vue 2)
 
@@ -20,7 +25,7 @@ npm install vue-drag-resize@3
 
    ```html
    <script src="https://cdn.jsdelivr.net/npm/vue@3"></script>
-   <script src="https://cdn.jsdelivr.net/npm/vue-drag-resize@3"></script>
+   <script src="https://cdn.jsdelivr.net/npm/vue-drag-resize@next"></script>
    <script>
      Vue.createApp({ /* ... */ }).component('VueDragResize', VueDragResize).mount('#app');
    </script>
@@ -33,6 +38,40 @@ npm install vue-drag-resize@3
 1. Update Vue to 3.3 or newer.
 2. Remove the workarounds: a changing `key`, `setTimeout` or `nextTick` around `x`, `y`, `w`, `h`, `@mousedown.stop` on fields, your own `.d.ts` file, a patched copy of the component.
 3. Read the list below.
+
+## Coming from a fork or from `vue-drag-resize/src`
+
+Before 3.0 there was no working version for Vue 3 under the usual name, so people installed the fork `vue3-drag-resize` or imported the source file of the component. This path is no longer needed. Two lines change.
+
+The fork, `package.json`:
+
+```diff
+-    "vue3-drag-resize": "^2.0.5",
++    "vue-drag-resize": "^3.0.0-rc.0",
+```
+
+and the import:
+
+```diff
+-import VueDragResize from 'vue3-drag-resize';
++import VueDragResize from 'vue-drag-resize';
+```
+
+The source file, `package.json`:
+
+```diff
+-    "vue-drag-resize": "^1.5.4",
++    "vue-drag-resize": "^3.0.0-rc.0",
+```
+
+and the import:
+
+```diff
+-import VueDragResize from 'vue-drag-resize/src/components/vue-drag-resize.vue';
++import VueDragResize from 'vue-drag-resize';
+```
+
+If you wrote your own `declare module 'vue-drag-resize'`, delete it: it hides the types from the package. Then read the list below.
 
 ## What behaves differently
 

@@ -1,615 +1,339 @@
-<p align="center"><img src="http://oduvanstudio.com/vdr.gif" alt="logo"></p>
-<h1 align="center">Vue-drag-resize</h1>
+English | [简体中文](README.zh-CN.md)
 
-<p align="center">
+# vue-drag-resize
 
-  [![Latest Version on NPM](https://img.shields.io/npm/v/vue-drag-resize.svg?style=flat-square)](https://npmjs.com/package/vue-drag-resize)
-  [![Software License](https://img.shields.io/badge/license-MIT-brightgreen.svg?style=flat-square)](LICENSE.md)
-  [![npm](https://img.shields.io/npm/dt/vue-drag-resize.svg?style=flat-square)](https://www.npmjs.com/package/vue-drag-resize)
-</p>
+Drag and resize any block in Vue 3. Mouse, touch and keyboard, written in TypeScript, no dependencies.
 
-<p align="center">
-<a href="https://opencollective.com/vue-drag-resize/" target="_blank">
-  <img src="https://opencollective.com/vue-drag-resize/donate/button@2x.png?color=blue" width=300 />
-</a>
-</p>
+[![npm version](https://img.shields.io/npm/v/vue-drag-resize/next)](https://www.npmjs.com/package/vue-drag-resize)
+[![downloads](https://img.shields.io/npm/dw/vue-drag-resize)](https://www.npmjs.com/package/vue-drag-resize)
+[![license](https://img.shields.io/npm/l/vue-drag-resize)](LICENSE)
+[![CI](https://github.com/Bold-Friday/vue-drag-resize/actions/workflows/ci.yml/badge.svg)](https://github.com/Bold-Friday/vue-drag-resize/actions/workflows/ci.yml)
 
-> Vue Component for draggable and resizable elements.
-
-## Table of Contents
-
-* [Features](#features)
-* [Install and basic usage](#install-and-basic-usage)
-  * [Props](#props)
-  * [Events](#events)
-* [Contributing](#contributing)
-* [License](#license)
-
-### Demo
-
-[Demo](http://kirillmurashov.com/vue-drag-resize)
-
-### Features
-
-* A lightweight, no-dependency 
-* All props are reactive
-* Support touch events
-* Snap element to custom grid
-* Use draggable, resizable or both
-* Define sticks for resizing
-* Save aspect ratio for resizable components
-* Restrict size and movement to parent element
-* Restrict drag to vertical or horizontal axis
-
-## Install and basic usage
+| Your project | Version | Install |
+| --- | --- | --- |
+| Vue 3.3+ | 3.x | `npm i vue-drag-resize@next` |
+| Vue 2 | 1.5.4, frozen | `npm i vue-drag-resize@vue2` |
+| Already on 2.x | 3.x, the same prop and event names | `npm i vue-drag-resize@next`, then read [MIGRATION.md](MIGRATION.md) |
 
 ```bash
-$ npm i -s vue-drag-resize
+npm i vue-drag-resize@next
 ```
 
+<!-- rc -->
+3.0 is a release candidate; plain `npm i vue-drag-resize` still installs 1.5.4 for Vue 2.
 
-Register the component:
+> **Warning:** plain `npm i vue-drag-resize` will install 3.x no earlier than SWITCH_DATE, at least 14 days after the release candidate. Projects on Vue 2 should write `vue-drag-resize@vue2` or `^1.5.4`.
+<!-- /rc -->
 
-```js
-import Vue from 'vue'
-import VueDragResize from 'vue-drag-resize'
+**[Live demo](https://bold-friday.github.io/vue-drag-resize/)** · [Guide](docs/guide.md) · [API](docs/api.md) · [Recipes](#recipes) · [Accessibility](docs/accessibility.md)
 
-Vue.component('vue-drag-resize', VueDragResize)
-```
+## Example
 
-Use the component:
-
+<!-- example: basic.vue -->
 ```vue
-<template>
-    <div id="app">
-        <VueDragResize :isActive="true" :w="200" :h="200" v-on:resizing="resize" v-on:dragging="resize">
-            <h3>Hello World!</h3>
-            <p>{{ top }} х {{ left }} </p>
-            <p>{{ width }} х {{ height }}</p>
-        </VueDragResize>
-    </div>
-</template>
+<script setup lang="ts">
+import { ref } from 'vue';
+import VueDragResize from 'vue-drag-resize';
 
-<script>
-    import VueDragResize from 'vue-drag-resize';
-
-    export default {
-        name: 'app',
-
-        components: {
-            VueDragResize
-        },
-
-        data() {
-            return {
-                width: 0,
-                height: 0,
-                top: 0,
-                left: 0
-            }
-        },
-
-        methods: {
-            resize(newRect) {
-                this.width = newRect.width;
-                this.height = newRect.height;
-                this.top = newRect.top;
-                this.left = newRect.left;
-            }
-        }
-    }
+const x = ref(40);
+const y = ref(40);
+const w = ref(220);
+const h = ref(120);
 </script>
+
+<template>
+  <!-- The parent needs a size of its own and `position: relative`. -->
+  <div style="position: relative; width: 600px; height: 400px; border: 1px solid #ccc">
+    <VueDragResize v-model:x="x" v-model:y="y" v-model:w="w" v-model:h="h" :isActive="true" :parentLimitation="true">
+      Drag me: {{ x }}, {{ y }}, {{ w }} × {{ h }}
+    </VueDragResize>
+  </div>
+</template>
 ```
 
-### Props
-
-#### isActive
-Type: `Boolean`<br>
-Required: `false`<br>
-Default: `false`
-
-Determines whether the component should be active. 
-
-确定组件是否应处于活动状态。
-
-```html
-<vue-drag-resize :isActive="true">
-```
-
-#### preventActiveBehavior
-Type: `Boolean`<br>
-Required: `false`<br>
-Default: `false`
-
-Disable behavior of the component by clicking on it and clicking outside the component's area (isActive: true / false).<br>
-If the prop is enabled, the component is oriented only to the specified.
-
-通过单击组件并单击组件区域外部来禁用组件的行为（isActive：true / false）。<br>
-如果启用了prop，则组件仅面向指定的。
-
-```html
-<vue-drag-resize :preventActiveBehavior="true">
-```
-
-#### parentW
-Type: `Number`<br>
-Required: `false`<br>
-Default: `0`
-
-Define the initial width of the parent element. If not specified it calculated automatically.<br>
-With this parameter, you can set the bounding area for the component, and also it is used when resizing in real time.
-
-定义父元素的初始宽度。 如果未指定，则自动计算。<br>
-使用此参数，您可以设置组件的边界区域，并在实时调整大小时使用它。
-```html
-<vue-drag-resize :parentW="2000">
-```
-
-#### parentH
-Type: `Number`<br>
-Required: `false`<br>
-Default: `0`
-
-Define the initial height of the parent element. If not specified it calculated automatically.<br>
-With this parameter, you can set the bounding area for the component, and also it is used when resizing in real time.
-
-定义父元素的初始高度。 如果未指定，则自动计算。
-使用此参数，您可以设置组件的边界区域，并在实时调整大小时使用它。
-
-```html
-<vue-drag-resize :parentH="2000">
-```
-
-#### parentScaleX
-Type: `Number`<br>
-Required: `false`<br>
-Default: `1`
-
-Define the initial horizontal scale or the parent element. Same value in parent's transform: scale() css definition.<br>
-The drag/resize and the sticks' sizes will computed with this value.
-
-定义初始水平比例或父元素。父级的transform:scale（）css定义中的值相同。<br>
-拖动/调整大小和杆的大小将使用该值计算。
-```html
-<vue-drag-resize :parentScaleX="0.5">
-```
-
-#### parentScaleY
-Type: `Number`<br>
-Required: `false`<br>
-Default: `1`
-
-Define the initial vertical scale or the parent element. Same value in parent's transform: scale() css definition.<br>
-The drag/resize and the sticks' sizes will computed with this value.
-
-定义初始垂直比例或父元素。父级的transform:scale（）css定义中的值相同。<br>
-拖动/调整大小和杆的大小将使用该值计算。
-
-```html
-<vue-drag-resize :parentScaleY="0.5">
-```
-
-#### isDraggable
-Type: `Boolean`<br>
-Required: `false`<br>
-Default: `true`
-
-Determines whether the component should draggable.
-
-确定组件是否应可拖动。
-
-
-```html
-<vue-drag-resize :isDraggable="false">
-```
-
-#### isResizable
-Type: `Boolean`<br>
-Required: `false`<br>
-Default: `true`
-
-Determines whether the component should resize.
-
-确定组件是否应调整大小。
-
-
-```html
-<vue-drag-resize :isResizable="false">
-```
-#### parentLimitation
-Type: `Boolean`<br>
-Required: `false`<br>
-Default: `false`
-
-Limits the scope of the component's change to its parent size.
-
-将组件更改的范围限制为其父大小。
-
-
-```html
-<vue-drag-resize :parentLimitation="true">
-```
-
-#### snapToGrid
-Type: `Boolean`<br>
-Required: `false`<br>
-Default: `false`
-
-Determines whether the component should move and resize in predefined steps.
-
-```html
-<vue-drag-resize :snapToGrid="true">
-```
-
-#### gridX
-Type: `Number`<br>
-Required: `false`<br>
-Default: `50`
-
-Define the grid step size for the horizontal axis. Both sides of the component (left and right) will snap to this step.
-
-```html
-<vue-drag-resize :snapToGrid="true" :gridX="20">
-```
-
-#### gridY
-Type: `Number`<br>
-Required: `false`<br>
-Default: `50`
-
-Define the grid step size for the vertical axis. Both sides of the component (top and bottom) will snap to this step.
-
-```html
-<vue-drag-resize :snapToGrid="true" :gridY="20">
-```
-  
-#### aspectRatio
-Type: `Boolean`<br>
-Required: `false`<br>
-Default: `false`
-
-Determines whether the component should retain its proportions.
-
-确定组件是否应保持其比例。
-
-
-```html
-<vue-drag-resize :aspectRatio="false">
-```
-
-#### w
-Type: `Number|String`<br>
-Required: `false`<br>
-Default: `200`
-
-Define the initial width of the component.<br>
-The value can either be a number >= 0 or the string 'auto'. <br>
-If set to 'auto', the initial width value will be equal to the width of the content within the component.
-
-定义组件的初始宽度。
-
-
-```html
-<vue-drag-resize :w="200">
-```
-
-#### h
-Type: `Number|String`<br>
-Required: `false`<br>
-Default: `200`
-
-Define the initial height of the component.<br>
-The value can either be a number >= 0 or the string 'auto'. <br>
-If set to 'auto', the initial height value will be equal to the height of the content within the component.
-
-定义组件的初始高度。
-
-
-
-```html
-<vue-drag-resize :h="200">
-```
-
-#### minw
-Type: `Number`<br>
-Required: `false`<br>
-Default: `50`
-
-Define the minimal width of the component.
-
-定义组件的初始宽度。
-
-
-
-```html
-<vue-drag-resize :minw="50">
-```
-
-#### minh
-Type: `Number`<br>
-Required: `false`<br>
-Default: `50`
-
-Define the minimal height of the component.
-
-定义组件的最小高度。
-
-
-```html
-<vue-drag-resize :minh="50">
-```
-
-#### x
-Type: `Number`<br>
-Required: `false`<br>
-Default: `0`
-
-Define the initial x position of the component.
-
-定义组件的初始X位置。
-
-
-```html
-<vue-drag-resize :x="0">
-```
-
-#### y
-Type: `Number`<br>
-Required: `false`<br>
-Default: `0`
-
-Define the initial y position of the component.
-
-定义组件的初始Y位置。
-
-
-```html
-<vue-drag-resize :y="0">
-```
-
-#### z
-Type: `Number|String`<br>
-Required: `false`<br>
-Default: `auto`
-
-Define the zIndex of the component.
-
-定义组件的zindex(层级)。
-
-```html
-<vue-drag-resize :z="999">
-```
-
-#### stickSize
-Type: `Number`<br>
-Required: `false`<br>
-Default `8`
-
-Define the sticks' size.
-
-```html
-<vue-drag-resize :stickSize="12">
-```
-
-#### sticks
-Type: `Array`<br>
-Required: `false`<br>
-Default: `['tl', 'tm', 'tr', 'mr', 'br', 'bm', 'bl', 'ml']`
-
-Define the array of handles to restrict the element resizing:
-
-定义句柄数组以限制元素大小调整：
-
-* `tl` - Top left
-* `tm` - Top middle
-* `tr` - Top right
-* `mr` - Middle right
-* `br` - Bottom right
-* `bm` - Bottom middle
-* `bl` - Bottom left
-* `ml` - Middle left
-
-```html
-<vue-drag-resize :sticks="['tm','bm','ml','mr']">
-```
-
-#### axis
-Type: `String`<br>
-Required: `false`<br>
-Default: `both`
-
-Define the axis on which the element is draggable. Available values are `x`, `y`, `both` or `none`.
-
-定义元素可拖动的轴。 可用值为`x`，`y`，`both`或`none`。
-
-```html
-<vue-drag-resize axis="x">
-```
-
-#### dragHandle
-Type: `String`<br>
-Required: `false`
-
-Defines the selector that should be used to drag the component.
-
-定义应该用于拖动组件的选择器。
-
-```html
-<vue-drag-resize dragHandle=".drag">
-```
-
-#### dragCancel
-Type: `String`<br>
-Required: `false`
-
-Defines a selector that should be used to prevent drag initialization.
-
-定义应该用于防止拖动初始化的选择器。
-
-```html
-<vue-drag-resize dragCancel=".drag">
-```
-
-#### contentClass
-Type: `String`<br>
-Required: `false`
-
-Defines a class that is applied on the div with the class vdr
-
-```html
-<vue-drag-resize contentClass="box-shaddow">
-```
-
-
-
-
----
-
-### Events
-
-#### clicked
-
-Required: `false`<br>
-Parameters: `Original event handler`
-
-Called whenever the component gets clicked.
-
-单击组件时调用。
-
-```html
-<vue-drag-resize @clicked="onActivated">
-```
-
-#### activated
-
-Required: `false`<br>
-Parameters: `-`
-
-Called whenever the component gets clicked, in order to show handles.
-
-单击组件时调用，以显示句柄。
-
-```html
-<vue-drag-resize @activated="onActivated">
-```
-
-#### deactivated
-
-Required: `false`<br>
-Parameters: `-`
-
-Called whenever the user clicks anywhere outside the component, in order to deactivate it.
-
-每当用户单击组件外部的任何位置时调用，以便将其停用。
-
-
-```html
-<vue-drag-resize @deactivated="onDeactivated">
-```
-
-#### resizing
-
-Required: `false`<br>
-Parameters: `object`
-
-```javascript
-{
-    left: Number, //the X position of the component
-    top: Number, //the Y position of the component
-    width: Number, //the width of the component
-    height: Number //the height of the component
+The styles are added to the page by themselves. To register the component for the whole app: `app.component('VueDragResize', VueDragResize)`.
+
+Coming from `vue3-drag-resize` or from an import of `vue-drag-resize/src/...`? [Two lines to change](MIGRATION.md#coming-from-a-fork-or-from-vue-drag-resizesrc).
+
+## What the component needs
+
+- **A parent with a size and `position: relative`.** The block is positioned inside it.
+- **A unique `:key` in `v-for`**: the id of the item, not its index. With an index, removing one block can move the others.
+
+## Props
+
+All props are optional and can be changed at any time. Details and examples: [docs/api.md](docs/api.md#props).
+
+| Prop | Type | Default | What it does |
+| --- | --- | --- | --- |
+| `x` | `number` | `0` | Distance from the left edge of the parent, pixels. `v-model:x` |
+| `y` | `number` | `0` | Distance from the top edge of the parent, pixels. `v-model:y` |
+| `w` | `number \| 'auto'` | `200` | Width in pixels, or the width of the content. `v-model:w` |
+| `h` | `number \| 'auto'` | `200` | Height in pixels, or the height of the content. `v-model:h` |
+| `minw` | `number` | `50` | Smallest width for the user |
+| `minh` | `number` | `50` | Smallest height for the user |
+| `maxw` | `number` | `Infinity` | Largest width for the user |
+| `maxh` | `number` | `Infinity` | Largest height for the user |
+| `isActive` | `boolean` | `false` | The block shows its handles and can be changed. `v-model:isActive` |
+| `preventActiveBehavior` | `boolean` | `false` | Clicks and focus do not change the active state, only `isActive` does |
+| `isDraggable` | `boolean` | `true` | The user can move the block |
+| `isResizable` | `boolean` | `true` | The user can resize the block |
+| `axis` | `'x' \| 'y' \| 'both' \| 'none'` | `'both'` | Directions of dragging |
+| `parentLimitation` | `boolean` | `false` | Keeps the block inside the parent |
+| `parentW` | `number` | `0` | Width of the limits. `0`: measure the parent and follow it |
+| `parentH` | `number` | `0` | Height of the limits. `0`: measure the parent and follow it |
+| `parentScaleX` | `number` | `1` | Horizontal `transform: scale()` of the parent |
+| `parentScaleY` | `number` | `1` | Vertical `transform: scale()` of the parent |
+| `snapToGrid` | `boolean` | `false` | Moves and resizes in steps |
+| `gridX` | `number` | `50` | Horizontal step. `0` turns the grid off along this axis |
+| `gridY` | `number` | `50` | Vertical step. `0` turns the grid off along this axis |
+| `aspectRatio` | `boolean` | `false` | Keeps the proportions while the user resizes |
+| `sticks` | `Handle[]` | all eight | Which handles to show: `'tl'`, `'tm'`, `'tr'`, `'mr'`, `'br'`, `'bm'`, `'bl'`, `'ml'` |
+| `stickSize` | `number` | `8` | Visible size of the handles, pixels |
+| `dragHandle` | `string` | `undefined` | CSS selector. Only these elements drag the block |
+| `dragCancel` | `string` | `undefined` | CSS selector. These elements never drag the block |
+| `dragThreshold` | `number` | `3` | How far the pointer moves before a press becomes a drag, pixels |
+| `keyboard` | `boolean` | `true` | Control from the keyboard |
+| `ariaLabel` | `string` | `undefined` | Name of the block for screen readers |
+| `ariaValueText` | `(rect) => string` | position and size | Text announced after a change from the keyboard |
+| `z` | `number \| 'auto'` | `'auto'` | `z-index` |
+| `contentClass` | `string` | `''` | Extra class for the root element |
+
+The default slot is the content of the block.
+
+## Events
+
+`rect` is `{ left, top, width, height }` in whole pixels. `event` is the browser event behind the change.
+
+| Event | Arguments | When |
+| --- | --- | --- |
+| `clicked` | `event` | The main button or a finger is pressed on the block |
+| `activated` | | The block became active |
+| `deactivated` | | The block is no longer active |
+| `dragstart` | `rect, event` | A drag begins; `rect` is the position before it |
+| `dragging` | `rect, event` | The block is being moved |
+| `dragstop` | `rect, event` | The move is over or cancelled |
+| `resizestart` | `rect, event` | A resize begins; `rect` is the size before it |
+| `resizing` | `rect, event` | The block is being resized |
+| `resizestop` | `rect, event` | The resize is over or cancelled |
+| `update:x` | `number` | For `v-model:x` |
+| `update:y` | `number` | For `v-model:y` |
+| `update:w` | `number` | For `v-model:w` |
+| `update:h` | `number` | For `v-model:h` |
+| `update:isActive` | `boolean` | For `v-model:isActive` |
+
+A change of props from your code sends no gesture events.
+
+## Methods
+
+Through a template ref: `moveTo(x, y)`, `resizeTo(w, h)` and `cancel()`, which stops the current gesture and puts the block back. In most cases `v-model` is enough. [More](docs/api.md#methods)
+
+## Keyboard
+
+| Key | Action |
+| --- | --- |
+| Tab | To the block, then to the handles of the active block |
+| Arrows on the block | Move by 1 pixel or by one grid step |
+| Arrows on a handle | Resize by that handle |
+| Shift + arrows | The same, 10 times further |
+| Escape | Cancel the drag, or undo everything done from the keyboard since the block got focus |
+
+What is announced to screen readers and what is not covered: [docs/accessibility.md](docs/accessibility.md).
+
+## Styles
+
+```css
+.editor {
+  --vdr-handle-size: 12px;
+  --vdr-handle-bg: #fff;
+  --vdr-handle-border: 2px solid #1a73e8;
+  --vdr-outline: 1px solid #1a73e8;
 }
 ```
 
-Called whenever the component gets resized.
+The component adds its styles to the start of `<head>`, so your rules win. The classes are listed in [docs/api.md](docs/api.md#css-classes).
 
-每当组件调整大小时调用。
+## Nuxt and other server rendering
 
+The component is rendered on the server without `<ClientOnly>`. Import the styles yourself, so that they are in the page before the script runs:
 
-```html
-<vue-drag-resize @resizing="onResizing">
+```ts
+import 'vue-drag-resize/style.css';
 ```
 
-#### resizestop
+Full page: [docs/recipes/nuxt.md](docs/recipes/nuxt.md). The same import is for pages whose Content Security Policy forbids inline `<style>`.
 
-Required: `false`<br>
-Parameters: `object`
-```javascript
-{
-    left: Number, //the X position of the component
-    top: Number, //the Y position of the component
-    width: Number, //the width of the component
-    height: Number //the height of the component
+## Without a build step
+
+`VueDragResize` is the component itself. In HTML files write the props with dashes: `:parent-limitation`.
+
+<!-- example: script-tag.html -->
+```html
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>vue-drag-resize without a build step</title>
+    <script src="https://cdn.jsdelivr.net/npm/vue@3"></script>
+    <script src="https://cdn.jsdelivr.net/npm/vue-drag-resize@next"></script>
+  </head>
+  <body>
+    <div id="app">
+      <div style="position: relative; width: 600px; height: 400px; border: 1px solid #ccc">
+        <vue-drag-resize v-model:x="x" v-model:y="y" :w="200" :h="100" :parent-limitation="true">
+          {{ x }}, {{ y }}
+        </vue-drag-resize>
+      </div>
+    </div>
+    <script>
+      Vue.createApp({ data: () => ({ x: 40, y: 40 }) })
+        .component('VueDragResize', VueDragResize)
+        .mount('#app');
+    </script>
+  </body>
+</html>
+```
+
+## Your own markup: `useDragResize()`
+
+The same behavior without the component's markup and styles. It takes the same names as the props. **Experimental**: what it returns may change in 3.1. See [docs/api.md](docs/api.md#usedragresize) and a complete example in [examples/headless.vue](examples/headless.vue).
+
+## Questions
+
+### How do I move or resize the block from code?
+
+Change your own values. All four can be changed at once.
+
+<!-- example: from-code.vue -->
+```vue
+<script setup lang="ts">
+import { ref } from 'vue';
+import VueDragResize from 'vue-drag-resize';
+
+const box = ref({ x: 20, y: 20, w: 200, h: 100 });
+
+function reset() {
+  box.value = { x: 0, y: 0, w: 200, h: 100 };
 }
+</script>
+
+<template>
+  <button type="button" @click="reset">Reset</button>
+  <div style="position: relative; width: 600px; height: 400px; border: 1px solid #ccc">
+    <VueDragResize v-model:x="box.x" v-model:y="box.y" v-model:w="box.w" v-model:h="box.h">
+      {{ box }}
+    </VueDragResize>
+  </div>
+</template>
 ```
 
-Called whenever the component stops getting resized.
+Undo and saving: [docs/recipes/controlled-position.md](docs/recipes/controlled-position.md).
 
-每当组件停止调整大小时调用。
+### How do I put an input inside?
 
+Just put it there. A press on `input`, `textarea`, `select` or `contenteditable` never starts a drag. Buttons and links can be pressed, and the block can be dragged by them. For text that must be selectable use `dragCancel`.
+
+<!-- example: field-inside.vue -->
+```vue
+<script setup lang="ts">
+import { ref } from 'vue';
+import VueDragResize from 'vue-drag-resize';
+
+const name = ref('');
+</script>
+
+<template>
+  <div style="position: relative; width: 600px; height: 400px; border: 1px solid #ccc">
+    <VueDragResize :x="20" :y="20" :w="260" :h="120" dragCancel=".text">
+      <div style="padding: 16px">
+        <input v-model="name" aria-label="Name" placeholder="Click and type" />
+        <button type="button" @click="name = ''">Clear</button>
+        <p class="text">This text can be selected. Drag the block by its empty part.</p>
+      </div>
+    </VueDragResize>
+  </div>
+</template>
+```
+
+### How do I drag only by the title?
 
 ```html
-<vue-drag-resize @resizestop="onResizstop">
+<VueDragResize dragHandle=".title-bar"><div class="title-bar">Title</div></VueDragResize>
 ```
 
-#### dragging
+Full example: [docs/recipes/window-with-title-bar.md](docs/recipes/window-with-title-bar.md).
 
-Required: `false`<br>
-Parameters: `object`
-```javascript
-{
-    left: Number, //the X position of the component
-    top: Number, //the Y position of the component
-    width: Number, //the width of the component
-    height: Number //the height of the component
+### I removed a block from `v-for`, and the others moved. Why?
+
+The key was the index. Use an id:
+
+<!-- example: list.vue -->
+```vue
+<script setup lang="ts">
+import { ref } from 'vue';
+import VueDragResize from 'vue-drag-resize';
+
+const blocks = ref([
+  { id: 1, x: 0, y: 0 },
+  { id: 2, x: 140, y: 0 },
+  { id: 3, x: 280, y: 0 },
+]);
+
+function remove(id: number) {
+  blocks.value = blocks.value.filter((block) => block.id !== id);
 }
+</script>
+
+<template>
+  <div style="position: relative; width: 600px; height: 400px; border: 1px solid #ccc">
+    <!-- The key is the id of the block, not its index in the list. -->
+    <VueDragResize v-for="block in blocks" :key="block.id" v-model:x="block.x" v-model:y="block.y" :w="120" :h="80">
+      Block {{ block.id }} <button type="button" @click="remove(block.id)">Remove</button>
+    </VueDragResize>
+  </div>
+</template>
 ```
 
-Called whenever the component gets dragged.
+### The parent is scaled, and the block runs away from the pointer
 
-每当拖动组件时调用。
-
+Pass the same scale to the block:
 
 ```html
-<vue-drag-resize @dragging="onDragging">
+<VueDragResize :parentScaleX="0.5" :parentScaleY="0.5" />
 ```
 
-#### dragstop
+Full example: [docs/recipes/zoomable-canvas.md](docs/recipes/zoomable-canvas.md).
 
-Required: `false`<br>
-Parameters: `object`
-```javascript
-{
-    left: Number, //the X position of the component
-    top: Number, //the Y position of the component
-    width: Number, //the width of the component
-    height: Number //the height of the component
-}
-```
-
-
-Called whenever the component stops getting dragged.
-
-每当组件停止拖动时调用。
-
+### How do I snap to a grid?
 
 ```html
-<vue-drag-resize @dragstop="onDragstop">
+<VueDragResize :snapToGrid="true" :gridX="20" :gridY="20" />
 ```
+
+The grid is for the user. Values from your code are used as they are.
+
+## Recipes
+
+- [Window with a title bar](docs/recipes/window-with-title-bar.md)
+- [Dashboard widgets on a grid](docs/recipes/dashboard-widgets-on-grid.md)
+- [Image crop box](docs/recipes/image-crop-box.md)
+- [Signature on a document](docs/recipes/signature-on-document.md)
+- [Zoomable canvas](docs/recipes/zoomable-canvas.md)
+- [Position from code, undo and saving](docs/recipes/controlled-position.md)
+- [Nuxt](docs/recipes/nuxt.md)
+
+The code of every example is in [examples/](examples) and is run by the tests.
+
+## Moving from 1.x or 2.x
+
+The props and events keep their names, types and default values. [MIGRATION.md](MIGRATION.md) lists what behaves differently, [CHANGELOG.md](CHANGELOG.md) lists what was fixed and added.
 
 ## Contributing
 
-Any contribution to the code or any part of the documentation and any idea and/or suggestion are very welcome.
-
-``` bash
-# serve with hot reload at localhost:8081
-npm run start
-
-# distribution build
-npm run build
-
-```
+See [CONTRIBUTING.md](CONTRIBUTING.md). Security problems: [SECURITY.md](SECURITY.md).
 
 ## License
 
-[MIT license](LICENSE)
+[MIT](LICENSE)
+
+Maintained by [Bold Friday](https://boldfriday.com).

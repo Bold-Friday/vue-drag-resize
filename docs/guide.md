@@ -1,0 +1,122 @@
+# Guide
+
+How to put the first block on a page and what the main settings do. Every prop, event and class: [api.md](api.md).
+
+## Install
+
+```bash
+npm i vue-drag-resize@next
+```
+
+You need Vue 3.3+. For Vue 2 there is the frozen version 1.5.4: `npm i vue-drag-resize@vue2`.
+
+<!-- rc -->
+3.0 is a release candidate; plain `npm i vue-drag-resize` still installs 1.5.4 for Vue 2.
+<!-- /rc -->
+
+The types and the styles are inside the package. There is nothing else to install or import in a usual Vite project. For server rendering read the [Nuxt recipe](recipes/nuxt.md).
+
+## The first block
+
+<!-- example: basic.vue -->
+```vue
+<script setup lang="ts">
+import { ref } from 'vue';
+import VueDragResize from 'vue-drag-resize';
+
+const x = ref(40);
+const y = ref(40);
+const w = ref(220);
+const h = ref(120);
+</script>
+
+<template>
+  <!-- The parent needs a size of its own and `position: relative`. -->
+  <div style="position: relative; width: 600px; height: 400px; border: 1px solid #ccc">
+    <VueDragResize v-model:x="x" v-model:y="y" v-model:w="w" v-model:h="h" :isActive="true" :parentLimitation="true">
+      Drag me: {{ x }}, {{ y }}, {{ w }} × {{ h }}
+    </VueDragResize>
+  </div>
+</template>
+```
+
+Without `v-model` the block works too: `x`, `y`, `w` and `h` then set where it is, and the user moves it from there.
+
+If you pass `:x` together with `@update:x` (that is what `v-model:x` does), your value is the final one. When you do not store the new value, the block returns to yours after the gesture. This is how you can refuse a move.
+
+## The parent
+
+The block has `position: absolute`. Its parent must have:
+
+- `position: relative` (or another position except `static`);
+- a size of its own. An absolutely positioned block does not stretch its parent, so a parent without a height stays empty and has a height of 0.
+
+## Limits
+
+```html
+<VueDragResize :parentLimitation="true" :minw="100" :maxw="400" />
+```
+
+- `parentLimitation` keeps the block inside the parent. It also applies to the values from your code: a block that is too large is reduced, then moved inside, and `v-model` gets the new numbers.
+- The size of the parent is measured and followed. If the parent gets smaller, the block moves inside; if there is room again, it returns.
+- To limit the block by another area, set `parentW` and `parentH`.
+- `minw`, `minh`, `maxw` and `maxh` are for the user only. Your code can set any size.
+
+## Grid
+
+```html
+<VueDragResize :snapToGrid="true" :gridX="20" :gridY="20" />
+```
+
+The edges of the block snap to the lines of the grid, which starts in the top left corner of the parent. Arrow keys move the block by one step. `0` turns the grid off along that axis. Values from your code do not snap.
+
+## Proportions
+
+```html
+<VueDragResize :w="320" :h="180" :aspectRatio="true" />
+```
+
+The proportions are those that the block has when the user starts to resize it. With a grid one side snaps and the other follows it.
+
+## Size of the content
+
+```html
+<VueDragResize w="auto" h="auto">Any text</VueDragResize>
+```
+
+The block follows its content until the user resizes it. After that the side that was resized is a number.
+
+## Active block
+
+A block is active after a press on it or after it gets focus from the keyboard. An active block shows its handles. A press outside, or on another block, makes it inactive.
+
+To know which block is selected:
+
+```html
+<VueDragResize v-model:isActive="selected" />
+```
+
+To decide it yourself, turn the usual behavior off:
+
+```html
+<VueDragResize :isActive="selectedId === block.id" :preventActiveBehavior="true" />
+```
+
+With `preventActiveBehavior` an inactive block can be neither dragged nor resized.
+
+## What is inside the block
+
+- `input`, `textarea`, `select` and `contenteditable` take focus and text, and never start a drag.
+- Buttons and links can be pressed. The block can also be dragged by them; after a real drag the button is not pressed.
+- A drag begins after 3 pixels (`dragThreshold`), so a click stays a click.
+- `dragHandle=".title"` allows dragging only by these elements, `dragCancel=".text"` forbids it for these.
+
+## Touch
+
+While a block can be dragged, a finger on it moves the block and does not scroll the page. If the blocks cover most of the screen, use `dragHandle`: then only the handle stops scrolling. With `axis="x"` or `axis="y"` the page scrolls in the other direction.
+
+## Next
+
+- [Recipes](recipes/) with complete components
+- [Accessibility](accessibility.md)
+- [Moving from 1.x or 2.x](../MIGRATION.md)

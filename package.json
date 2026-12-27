@@ -14,7 +14,7 @@
     "touch",
     "accessibility"
   ],
-  "homepage": "https://github.com/Bold-Friday/vue-drag-resize#readme",
+  "homepage": "https://bold-friday.github.io/vue-drag-resize/",
   "bugs": {
     "url": "https://github.com/Bold-Friday/vue-drag-resize/issues"
   },
@@ -65,7 +65,9 @@
     "test:browser": "playwright test",
     "lint:pkg": "publint --strict && attw --pack . --exclude-entrypoints style.css",
     "demo:dev": "vite demo",
-    "demo:build": "vite build demo"
+    "demo:build": "vite build demo",
+    "docs:llms": "node scripts/build-llms.mjs",
+    "check:pack": "node scripts/check-pack.mjs"
   },
   "peerDependencies": {
     "vue": "^3.3.0"
