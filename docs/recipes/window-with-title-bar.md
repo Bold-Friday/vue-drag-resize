@@ -72,5 +72,6 @@ textarea {
 
 - `dragHandle` is a CSS selector inside the block. Elements inside the title bar drag the window too, so the Close button can be both pressed and dragged by.
 - On touch screens only the title bar stops scrolling.
+- For a window as high as its text use `h="auto"`. With `parentLimitation` it does not get higher than the parent; add `overflow: auto` to `.vdr-content` to scroll what does not fit.
 - The position is kept in `box`, so the window opens where it was closed.
 - Selecting text with the mouse right up to the corner of an active block can end on a handle, and Chrome then drops the selection. The margin around the field prevents that.

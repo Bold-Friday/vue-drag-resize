@@ -81,7 +81,7 @@ All props are optional and can be changed at any time. Details and examples: [do
 | `gridY` | `number` | `50` | Vertical step. `0` turns the grid off along this axis |
 | `aspectRatio` | `boolean` | `false` | Keeps the proportions while the user resizes |
 | `sticks` | `Handle[]` | all eight | Which handles to show: `'tl'`, `'tm'`, `'tr'`, `'mr'`, `'br'`, `'bm'`, `'bl'`, `'ml'` |
-| `stickSize` | `number` | `8` | Visible size of the handles, pixels |
+| `stickSize` | `number` | `8` | Visible size of the handles, pixels. Large ones are reduced on a small block |
 | `dragHandle` | `string` | `undefined` | CSS selector. Only these elements drag the block |
 | `dragCancel` | `string` | `undefined` | CSS selector. These elements never drag the block |
 | `dragThreshold` | `number` | `3` | How far the pointer moves before a press becomes a drag, pixels |
@@ -110,11 +110,11 @@ The default slot is the content of the block.
 | `resizestop` | `rect, event` | The resize is over or cancelled |
 | `update:x` | `number` | For `v-model:x` |
 | `update:y` | `number` | For `v-model:y` |
-| `update:w` | `number` | For `v-model:w` |
-| `update:h` | `number` | For `v-model:h` |
+| `update:w` | `number \| 'auto'` | For `v-model:w`. `'auto'` only when a block that had this size returns to it |
+| `update:h` | `number \| 'auto'` | For `v-model:h`. The same |
 | `update:isActive` | `boolean` | For `v-model:isActive` |
 
-A change of props from your code sends no gesture events.
+A change of props from your code sends no gesture events. If your code changes `x`, `y`, `w` or `h` during a gesture, your value is applied when the gesture ends and wins over its result.
 
 ## Methods
 
@@ -128,7 +128,7 @@ Through a template ref: `moveTo(x, y)`, `resizeTo(w, h)` and `cancel()`, which s
 | Arrows on the block | Move by 1 pixel or by one grid step |
 | Arrows on a handle | Resize by that handle |
 | Shift + arrows | The same, 10 times further |
-| Escape | Cancel the drag, or undo everything done from the keyboard since the block got focus |
+| Escape | During a drag: cancel it. Otherwise: undo what was done from the keyboard since the block got focus or was last dragged |
 
 What is announced to screen readers and what is not covered: [docs/accessibility.md](https://github.com/Bold-Friday/vue-drag-resize/blob/main/docs/accessibility.md).
 
@@ -387,7 +387,7 @@ The block has `position: absolute`. Its parent must have:
 ```
 
 - `parentLimitation` keeps the block inside the parent. It also applies to the values from your code: a block that is too large is reduced, then moved inside, and `v-model` gets the new numbers.
-- The size of the parent is measured and followed. If the parent gets smaller, the block moves inside; if there is room again, it returns.
+- The size of the parent is measured and followed. If the parent gets smaller, the block moves inside; if there is room again, it returns. This works during a drag too.
 - To limit the block by another area, set `parentW` and `parentH`.
 - `minw`, `minh`, `maxw` and `maxh` are for the user only. Your code can set any size.
 
@@ -413,7 +413,9 @@ The proportions are those that the block has when the user starts to resize it. 
 <VueDragResize w="auto" h="auto">Any text</VueDragResize>
 ```
 
-The block follows its content until the user resizes it. After that the side that was resized is a number.
+The block follows its content until the user resizes it. After that the side that was resized is a number. Escape during the resize brings `'auto'` back.
+
+With `parentLimitation` such a block is never larger than the parent. Content that does not fit goes on outside it; to scroll it, add `overflow: auto` to `.vdr-content` in your CSS.
 
 ## Active block
 
@@ -466,7 +468,7 @@ In a `.vue` file a prop can be written as `parentLimitation` or as `parent-limit
 
 ## Props
 
-All props are optional and react to changes at any time. A new `x`, `y`, `w` or `h` that comes during a gesture is applied when the gesture ends.
+All props are optional and react to changes at any time. A new `x`, `y`, `w` or `h` that comes from your code during a gesture is applied when the gesture ends and wins over its result, also when the gesture is cancelled. New limits (`parentLimitation`, `parentW`, `parentH`, the size of the parent) apply at once.
 
 ### Position and size
 
@@ -488,7 +490,7 @@ All props are optional and react to changes at any time. A new `x`, `y`, `w` or 
 
 #### `w`
 
-`number | 'auto'`, default `200`. Width in pixels. `'auto'` takes the width of the content and follows it until the user resizes the block. Supports `v-model:w`.
+`number | 'auto'`, default `200`. Width in pixels. `'auto'` takes the width of the content and follows it until the user resizes the block. With `parentLimitation` it is never larger than the parent. Supports `v-model:w`.
 
 ```html
 <VueDragResize v-model:w="width" />
@@ -497,10 +499,18 @@ All props are optional and react to changes at any time. A new `x`, `y`, `w` or 
 
 #### `h`
 
-`number | 'auto'`, default `200`. Height in pixels. `'auto'` takes the height of the content and follows it until the user resizes the block. Supports `v-model:h`.
+`number | 'auto'`, default `200`. Height in pixels. `'auto'` takes the height of the content and follows it until the user resizes the block. With `parentLimitation` it is never larger than the parent. Supports `v-model:h`.
 
 ```html
 <VueDragResize :w="300" h="auto">Any text</VueDragResize>
+```
+
+Content that does not fit into the parent goes on outside the block. To scroll it instead:
+
+```css
+.my-block :deep(.vdr-content) {
+  overflow: auto;
+}
 ```
 
 #### `minw`
@@ -587,7 +597,7 @@ All props are optional and react to changes at any time. A new `x`, `y`, `w` or 
 
 #### `stickSize`
 
-`number`, default `8`. Visible size of the handles in pixels. The area that reacts to a press is larger: see [accessibility.md](https://github.com/Bold-Friday/vue-drag-resize/blob/main/docs/accessibility.md#size-of-the-press-area). While the prop has its default value, the CSS variable `--vdr-handle-size` works too.
+`number`, default `8`. Visible size of the handles in pixels. The area that reacts to a press is larger: see [accessibility.md](https://github.com/Bold-Friday/vue-drag-resize/blob/main/docs/accessibility.md#size-of-the-press-area). On a small block large handles are reduced to the distance between their centers, but not below 8 pixels, so that they do not cover each other. While the prop has its default value, the CSS variable `--vdr-handle-size` works too.
 
 ```html
 <VueDragResize :stickSize="12" />
@@ -741,7 +751,7 @@ All props are optional and react to changes at any time. A new `x`, `y`, `w` or 
 
 `rect` is a [`DragResizeRect`](#types): `{ left, top, width, height }` in whole pixels of the parent. `event` is the browser event behind the change: a `PointerEvent` or a `KeyboardEvent`. It is missing when the gesture was stopped by the method `cancel()`.
 
-A change of props from your code sends no events except `update:x`, `update:y`, `update:w` and `update:h`, and these only when `parentLimitation` has corrected your values. A new `isActive` sends `activated` or `deactivated`.
+A change of props from your code sends no events except `update:x`, `update:y`, `update:w` and `update:h`, and these only when `parentLimitation` has corrected your values. If the limits change during a gesture, the block is corrected at once and only the `update:` events are sent, without one more `dragging` or `resizing`. A new `isActive` sends `activated` or `deactivated`.
 
 #### `clicked`
 
@@ -785,7 +795,7 @@ No arguments. The block is no longer active.
 
 #### `dragstop`
 
-`(rect, event)`. The move is over or was cancelled. After a cancel `rect` is the position from before the move.
+`(rect, event)`. The move is over or was cancelled. `rect` is where the block is now: after a cancel it is the position from before the move. A value that your code has set on its own during the move is already in `rect`; a value that you gave in answer to `update:x` or `update:y` is applied right after this event.
 
 ```html
 <VueDragResize @dragstop="(rect) => save(rect)" />
@@ -815,12 +825,30 @@ No arguments. The block is no longer active.
 <VueDragResize @resizestop="(rect) => save(rect)" />
 ```
 
-#### `update:x`, `update:y`, `update:w`, `update:h`
+#### `update:x`, `update:y`
 
 `(value: number)`. New values for `v-model`, in whole pixels. Only for the sides that have changed.
 
 ```html
-<VueDragResize v-model:x="x" v-model:y="y" v-model:w="w" v-model:h="h" />
+<VueDragResize v-model:x="x" v-model:y="y" />
+```
+
+#### `update:w`, `update:h`
+
+`(value: number | 'auto')`. New values for `v-model`, in whole pixels. `'auto'` comes only when Escape or `cancel()` returns a block that had this size, so a block that never had `'auto'` always sends numbers.
+
+```html
+<VueDragResize v-model:w="w" v-model:h="h" />
+```
+
+```ts
+const w = ref<number | 'auto'>('auto');
+```
+
+With numbers only, `v-model:w` works with `ref(200)` as it is. In TypeScript a listener of your own has to accept both types:
+
+```html
+<VueDragResize :w="w" @update:w="(value) => (w = Number(value))" />
 ```
 
 #### `update:isActive`
@@ -854,7 +882,7 @@ Resizes the block. Respects `parentLimitation`, but not `minw`, `minh`, `maxw`, 
 
 #### `cancel()`
 
-Stops the current gesture and puts the block back where it was. Sends `dragstop` or `resizestop`.
+Stops the current gesture and puts the block back where it was; a size that was `'auto'` is `'auto'` again. Sends `dragstop` or `resizestop`.
 
 ## Slot
 
@@ -892,7 +920,7 @@ In a `<style scoped>` the root of the block and your content are styled as usual
 
 | Variable | Default | What it sets |
 | --- | --- | --- |
-| `--vdr-handle-size` | `8px` | Visible size of the handles |
+| `--vdr-handle-size` | `8px` | Visible size of the handles. Reduced on a small block, like `stickSize` |
 | `--vdr-handle-bg` | `#fff` | Background of the handles |
 | `--vdr-handle-border` | `1px solid #6c6c6c` | Border of the handles |
 | `--vdr-outline` | `1px dashed #d6d6d6` | Outline of the active block |
@@ -1037,11 +1065,12 @@ What the library does, what is checked, and what your application has to add.
 | Arrows | block | Move by 1 pixel, or by one step of the grid |
 | Arrows | handle | Resize by that handle. The top and bottom handles react to Up and Down, the side ones to Left and Right, the corner ones to all four |
 | Shift + arrows | block, handle | 10 times further |
-| Escape | during a drag | Cancel it |
-| Escape | block, handle | Return the block to where it was when it got focus, or after the last drag if that was later |
+| Escape | during a drag or a resize with the pointer | Cancel it, and nothing else |
+| Escape | block, handle | Undo what was done with the arrows since the block got focus or was last dragged |
 
 - Keys work only while the block itself or its handle has focus. Arrows in a field inside the block belong to the field.
 - `isDraggable`, `isResizable`, `axis`, `parentLimitation`, the grid and `aspectRatio` apply to the keyboard too.
+- The state for Escape is remembered before the first arrow. What your code changed before that is not undone.
 - Every key press sends the same events as a drag: `dragstart`, `dragging`, `dragstop`, or the three for resizing.
 - `:keyboard="false"` turns this off and takes the block out of the Tab order.
 - With `preventActiveBehavior` focus does not make the block active, and arrows do nothing until your code sets `isActive`.
@@ -1060,7 +1089,7 @@ What the library does, what is checked, and what your application has to add.
 
 ## Size of the press area
 
-A handle is drawn as 8 pixels (`stickSize`), but it reacts to a press in an area of 24 × 24 CSS pixels, and 44 × 44 where the main pointer is a finger. In a small block the area is reduced to the distance between neighboring handles, so that they do not overlap.
+A handle is drawn as 8 pixels (`stickSize`), but it reacts to a press in an area of 24 × 24 CSS pixels, and 44 × 44 where the main pointer is a finger. In a small block the area is reduced to the distance between neighboring handles, so that they do not overlap. Large handles are reduced in the same way, but not below 8 pixels. On a block smaller than 16 pixels the handles do overlap.
 
 ## What is checked
 
@@ -1189,7 +1218,7 @@ function undo() {
 - All four values can be changed at once, as `reset()` does. The block moves there without `dragging` or `resizing` events.
 - `dragstop` and `resizestop` come once after a gesture, when `v-model` already has the new numbers. This is the place to save.
 - A press of an arrow key is a gesture too, so every press gets into the history.
-- A change that comes in the middle of a gesture waits until it ends, and then wins over the result of the gesture.
+- A change from your code in the middle of a gesture waits until it ends, and then wins over the result, also if the user presses Escape.
 
 ---
 
@@ -1561,6 +1590,7 @@ textarea {
 
 - `dragHandle` is a CSS selector inside the block. Elements inside the title bar drag the window too, so the Close button can be both pressed and dragged by.
 - On touch screens only the title bar stops scrolling.
+- For a window as high as its text use `h="auto"`. With `parentLimitation` it does not get higher than the parent; add `overflow: auto` to `.vdr-content` to scroll what does not fit.
 - The position is kept in `box`, so the window opens where it was closed.
 - Selecting text with the mouse right up to the corner of an active block can end on a handle, and Chrome then drops the selection. The margin around the field prevents that.
 
@@ -1721,7 +1751,7 @@ If you wrote your own `declare module 'vue-drag-resize'`, delete it: it hides th
 - `minw`, `minh`, `maxw`, `maxh` and the grid limit only the user. Your code may set a smaller size or a position between the grid lines.
 - With `parentLimitation` the values from code, including the first ones, are brought inside the parent: a block that is too large is reduced, then moved inside. `update:x` and the other `update:` events tell you the new values.
 - When the parent changes its size, a block with `parentLimitation` moves inside the new limits, and returns when there is room again.
-- Props changed during a gesture wait until it ends.
+- `x`, `y`, `w` and `h` changed by your code during a gesture wait until it ends and then win over its result, also after Escape. A new limit (`parentLimitation`, the size of the parent) applies at once, without one more `dragging` or `resizing`.
 - With `v-model:x` (or `:x` together with `@update:x`) your value is the final one. If you do not store the new value, the block returns after the gesture. Without `@update:x` the block stays where the user has put it, as before.
 
 ### Press, click and drag
@@ -1729,7 +1759,7 @@ If you wrote your own `declare module 'vue-drag-resize'`, delete it: it hides th
 - A drag starts after the pointer has moved by 3 pixels. A plain click sends only `clicked`, no `dragging` and no `dragstop`. Set `:dragThreshold="0"` to start at once.
 - A press on a handle without a movement sends nothing.
 - `dragging` is not sent once more right before `dragstop`.
-- After a real drag the browser's `click` is swallowed, so a button under the pointer does not fire.
+- After a real drag the browser's `click` on the block is swallowed, so a button inside it does not fire. Clicks on the rest of the page are not touched.
 - A press on `input`, `textarea`, `select`, `option` or `contenteditable` does not start a drag. Buttons and links can still be dragged by.
 - The component does not call `preventDefault()` or `stopPropagation()` on a press any more. Your own listeners outside the block now see it. To stop it, write `@clicked.stop`.
 - The component listens to pointer events, not to mouse and touch events. `@mousedown.stop` inside the block no longer prevents dragging: use `dragCancel`, or `@pointerdown.stop`. The argument of `clicked` is a `PointerEvent`, so it has no `touches`. Tests that send `mousedown` must send `pointerdown`, `pointermove` and `pointerup`.
@@ -1752,6 +1782,8 @@ If you wrote your own `declare module 'vue-drag-resize'`, delete it: it hides th
 - A block that is already smaller than `minw` or `minh` keeps its size until the user makes it larger.
 - `gridX="0"` or `gridY="0"` turns the grid off along that axis.
 - `w="auto"` and `h="auto"` follow the content until the user resizes that side. In 1.5.4 the size stayed `auto` forever and could not be changed; in 2.x it was measured once.
+- With `parentLimitation` an `auto` side is never larger than the parent. Content that does not fit goes on outside the block; to scroll it, add `overflow: auto` to `.vdr-content` in your CSS.
+- `update:w` and `update:h` may carry `'auto'`: when Escape or `cancel()` returns a block that had this size. A block that never had it sends only numbers.
 
 ### Markup and styles
 
@@ -1763,12 +1795,13 @@ If you wrote your own `declare module 'vue-drag-resize'`, delete it: it hides th
   ```
 
   To use only your own styles, set `--vdr-css: 1` on `:root`.
-- The size and position of the handles come from CSS, not from inline styles. Use `stickSize` or `--vdr-handle-size` to change the size.
+- The size and position of the handles come from CSS, not from inline styles. Use `stickSize` or `--vdr-handle-size` to change the size. On a small block large handles are reduced to the distance between them, down to 8 pixels, so that they do not cover each other.
 - The rule for `.content-container` no longer applies to elements of your page with the same class.
 
 ### Package
 
 - `dist/index.js` is an ES module. `require('vue-drag-resize')` gets `dist/index.cjs`; the component is in `.default` or `.VueDragResize`.
 - The types are included.
+- `dragHandle` and `dragCancel` are `undefined` by default. In 2.x it was `null`; both mean "not set".
 - Through a template ref only `moveTo()`, `resizeTo()` and `cancel()` are available. Internal fields such as `left` or `width` are not: listen to the events or use `v-model`.
 - Vue no longer warns about a wrong number, such as a negative `gridX`. TypeScript reports wrong types.

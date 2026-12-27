@@ -13,22 +13,22 @@ Works with Vue 3.3 and newer. No dependencies.
 - Fields inside the block take focus and text. Links, buttons and checkboxes work, on touch screens too. Text can be selected with `dragHandle` or `dragCancel`. (#14, #24, #51, #67, #71, #73, #106, #108, #109, #160, #174)
 - A click is not a drag: `dragging` and `dragstop` are sent only after the pointer has moved by 3 pixels, and after a real drag the button under the pointer is not clicked. (#45, #83, #84, #185)
 - `dragHandle` and `dragCancel` work in Vue 3, with nested elements and with elements added later. (#43, #120)
-- The limits follow the size of the parent. `parentLimitation` can be switched at any time, even during a drag. (#2, #18, #68, #91)
+- The limits follow the size of the parent. `parentLimitation` can be switched at any time, even during a drag, and sends no extra `dragging` or `resizing`. (#2, #18, #68, #91)
 - `deactivated` is sent when another block is pressed. The handles are visible only when they work. An inactive block does not hide the handles of an active block inside it. (#31, #50, #77, #81)
 - A block that is smaller than `minw` or `minh` does not jump when it is resized. With `aspectRatio` the edge handles are not limited by the parent unless `parentLimitation` is on. The vertical position of the handles follows `parentScaleY`. (#61, #123)
-- `w="auto"` and `h="auto"` follow the size of the content, and such a block can be resized. (#41, #97, #115, #116, #126)
+- `w="auto"` and `h="auto"` follow the size of the content, stay inside the parent with `parentLimitation`, and such a block can be resized. (#41, #97, #115, #116, #126)
 - Can be imported and rendered on a server without `window`. (#121, #124)
 - Works from a `<script>` tag and with `require()`. (#94, #150)
 
 ### Added
 
-- `v-model:x`, `v-model:y`, `v-model:w`, `v-model:h`, `v-model:isActive`. (#36, #49, #98, #99, #164)
-- Keyboard control: arrows move the focused block, arrows on a focused handle resize it, Shift makes the step 10 times longer, Escape brings the block back. Prop `keyboard`. (#105, #191)
+- `v-model:x`, `v-model:y`, `v-model:w`, `v-model:h`, `v-model:isActive`. A value that your code sets during a gesture is not lost: it is applied when the gesture ends. (#36, #49, #98, #99, #164)
+- Keyboard control: arrows move the focused block, arrows on a focused handle resize it, Shift makes the step 10 times longer, Escape brings the block back, one operation at a time. Prop `keyboard`. (#105, #191)
 - Labels and announcements for screen readers. Props `ariaLabel` and `ariaValueText`.
 - Events `dragstart` and `resizestart`. The second argument of every gesture event is the browser event. (#11, #189)
 - Props `maxw`, `maxh` (#169) and `dragThreshold`.
 - Methods `moveTo(x, y)`, `resizeTo(w, h)` and `cancel()`.
-- One code path for mouse, touch and pen. The handles react to a press in an area of 24 pixels, 44 for fingers.
+- One code path for mouse, touch and pen. The handles react to a press in an area of 24 pixels, 44 for fingers. On a small block the areas and large handles are reduced, so that they do not cover each other.
 - TypeScript types with a description and an example for every prop and event.
 - CSS variables `--vdr-handle-size`, `--vdr-handle-bg`, `--vdr-handle-border`, `--vdr-outline` and classes `vdr--active`, `vdr--dragging`, `vdr--resizing`, `vdr-content`, `vdr-handle`, `vdr-handle-tl` and so on. The old classes stay.
 - `vue-drag-resize/style.css` for server rendering and for pages with a strict Content Security Policy.

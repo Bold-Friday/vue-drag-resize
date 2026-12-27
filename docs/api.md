@@ -10,7 +10,7 @@ In a `.vue` file a prop can be written as `parentLimitation` or as `parent-limit
 
 ## Props
 
-All props are optional and react to changes at any time. A new `x`, `y`, `w` or `h` that comes during a gesture is applied when the gesture ends.
+All props are optional and react to changes at any time. A new `x`, `y`, `w` or `h` that comes from your code during a gesture is applied when the gesture ends and wins over its result, also when the gesture is cancelled. New limits (`parentLimitation`, `parentW`, `parentH`, the size of the parent) apply at once.
 
 ### Position and size
 
@@ -32,7 +32,7 @@ All props are optional and react to changes at any time. A new `x`, `y`, `w` or 
 
 #### `w`
 
-`number | 'auto'`, default `200`. Width in pixels. `'auto'` takes the width of the content and follows it until the user resizes the block. Supports `v-model:w`.
+`number | 'auto'`, default `200`. Width in pixels. `'auto'` takes the width of the content and follows it until the user resizes the block. With `parentLimitation` it is never larger than the parent. Supports `v-model:w`.
 
 ```html
 <VueDragResize v-model:w="width" />
@@ -41,10 +41,18 @@ All props are optional and react to changes at any time. A new `x`, `y`, `w` or 
 
 #### `h`
 
-`number | 'auto'`, default `200`. Height in pixels. `'auto'` takes the height of the content and follows it until the user resizes the block. Supports `v-model:h`.
+`number | 'auto'`, default `200`. Height in pixels. `'auto'` takes the height of the content and follows it until the user resizes the block. With `parentLimitation` it is never larger than the parent. Supports `v-model:h`.
 
 ```html
 <VueDragResize :w="300" h="auto">Any text</VueDragResize>
+```
+
+Content that does not fit into the parent goes on outside the block. To scroll it instead:
+
+```css
+.my-block :deep(.vdr-content) {
+  overflow: auto;
+}
 ```
 
 #### `minw`
@@ -131,7 +139,7 @@ All props are optional and react to changes at any time. A new `x`, `y`, `w` or 
 
 #### `stickSize`
 
-`number`, default `8`. Visible size of the handles in pixels. The area that reacts to a press is larger: see [accessibility.md](accessibility.md#size-of-the-press-area). While the prop has its default value, the CSS variable `--vdr-handle-size` works too.
+`number`, default `8`. Visible size of the handles in pixels. The area that reacts to a press is larger: see [accessibility.md](accessibility.md#size-of-the-press-area). On a small block large handles are reduced to the distance between their centers, but not below 8 pixels, so that they do not cover each other. While the prop has its default value, the CSS variable `--vdr-handle-size` works too.
 
 ```html
 <VueDragResize :stickSize="12" />
@@ -285,7 +293,7 @@ All props are optional and react to changes at any time. A new `x`, `y`, `w` or 
 
 `rect` is a [`DragResizeRect`](#types): `{ left, top, width, height }` in whole pixels of the parent. `event` is the browser event behind the change: a `PointerEvent` or a `KeyboardEvent`. It is missing when the gesture was stopped by the method `cancel()`.
 
-A change of props from your code sends no events except `update:x`, `update:y`, `update:w` and `update:h`, and these only when `parentLimitation` has corrected your values. A new `isActive` sends `activated` or `deactivated`.
+A change of props from your code sends no events except `update:x`, `update:y`, `update:w` and `update:h`, and these only when `parentLimitation` has corrected your values. If the limits change during a gesture, the block is corrected at once and only the `update:` events are sent, without one more `dragging` or `resizing`. A new `isActive` sends `activated` or `deactivated`.
 
 #### `clicked`
 
@@ -329,7 +337,7 @@ No arguments. The block is no longer active.
 
 #### `dragstop`
 
-`(rect, event)`. The move is over or was cancelled. After a cancel `rect` is the position from before the move.
+`(rect, event)`. The move is over or was cancelled. `rect` is where the block is now: after a cancel it is the position from before the move. A value that your code has set on its own during the move is already in `rect`; a value that you gave in answer to `update:x` or `update:y` is applied right after this event.
 
 ```html
 <VueDragResize @dragstop="(rect) => save(rect)" />
@@ -359,12 +367,30 @@ No arguments. The block is no longer active.
 <VueDragResize @resizestop="(rect) => save(rect)" />
 ```
 
-#### `update:x`, `update:y`, `update:w`, `update:h`
+#### `update:x`, `update:y`
 
 `(value: number)`. New values for `v-model`, in whole pixels. Only for the sides that have changed.
 
 ```html
-<VueDragResize v-model:x="x" v-model:y="y" v-model:w="w" v-model:h="h" />
+<VueDragResize v-model:x="x" v-model:y="y" />
+```
+
+#### `update:w`, `update:h`
+
+`(value: number | 'auto')`. New values for `v-model`, in whole pixels. `'auto'` comes only when Escape or `cancel()` returns a block that had this size, so a block that never had `'auto'` always sends numbers.
+
+```html
+<VueDragResize v-model:w="w" v-model:h="h" />
+```
+
+```ts
+const w = ref<number | 'auto'>('auto');
+```
+
+With numbers only, `v-model:w` works with `ref(200)` as it is. In TypeScript a listener of your own has to accept both types:
+
+```html
+<VueDragResize :w="w" @update:w="(value) => (w = Number(value))" />
 ```
 
 #### `update:isActive`
@@ -398,7 +424,7 @@ Resizes the block. Respects `parentLimitation`, but not `minw`, `minh`, `maxw`, 
 
 #### `cancel()`
 
-Stops the current gesture and puts the block back where it was. Sends `dragstop` or `resizestop`.
+Stops the current gesture and puts the block back where it was; a size that was `'auto'` is `'auto'` again. Sends `dragstop` or `resizestop`.
 
 ## Slot
 
@@ -436,7 +462,7 @@ In a `<style scoped>` the root of the block and your content are styled as usual
 
 | Variable | Default | What it sets |
 | --- | --- | --- |
-| `--vdr-handle-size` | `8px` | Visible size of the handles |
+| `--vdr-handle-size` | `8px` | Visible size of the handles. Reduced on a small block, like `stickSize` |
 | `--vdr-handle-bg` | `#fff` | Background of the handles |
 | `--vdr-handle-border` | `1px solid #6c6c6c` | Border of the handles |
 | `--vdr-outline` | `1px dashed #d6d6d6` | Outline of the active block |

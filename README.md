@@ -89,7 +89,7 @@ All props are optional and can be changed at any time. Details and examples: [do
 | `gridY` | `number` | `50` | Vertical step. `0` turns the grid off along this axis |
 | `aspectRatio` | `boolean` | `false` | Keeps the proportions while the user resizes |
 | `sticks` | `Handle[]` | all eight | Which handles to show: `'tl'`, `'tm'`, `'tr'`, `'mr'`, `'br'`, `'bm'`, `'bl'`, `'ml'` |
-| `stickSize` | `number` | `8` | Visible size of the handles, pixels |
+| `stickSize` | `number` | `8` | Visible size of the handles, pixels. Large ones are reduced on a small block |
 | `dragHandle` | `string` | `undefined` | CSS selector. Only these elements drag the block |
 | `dragCancel` | `string` | `undefined` | CSS selector. These elements never drag the block |
 | `dragThreshold` | `number` | `3` | How far the pointer moves before a press becomes a drag, pixels |
@@ -118,11 +118,11 @@ The default slot is the content of the block.
 | `resizestop` | `rect, event` | The resize is over or cancelled |
 | `update:x` | `number` | For `v-model:x` |
 | `update:y` | `number` | For `v-model:y` |
-| `update:w` | `number` | For `v-model:w` |
-| `update:h` | `number` | For `v-model:h` |
+| `update:w` | `number \| 'auto'` | For `v-model:w`. `'auto'` only when a block that had this size returns to it |
+| `update:h` | `number \| 'auto'` | For `v-model:h`. The same |
 | `update:isActive` | `boolean` | For `v-model:isActive` |
 
-A change of props from your code sends no gesture events.
+A change of props from your code sends no gesture events. If your code changes `x`, `y`, `w` or `h` during a gesture, your value is applied when the gesture ends and wins over its result.
 
 ## Methods
 
@@ -136,7 +136,7 @@ Through a template ref: `moveTo(x, y)`, `resizeTo(w, h)` and `cancel()`, which s
 | Arrows on the block | Move by 1 pixel or by one grid step |
 | Arrows on a handle | Resize by that handle |
 | Shift + arrows | The same, 10 times further |
-| Escape | Cancel the drag, or undo everything done from the keyboard since the block got focus |
+| Escape | During a drag: cancel it. Otherwise: undo what was done from the keyboard since the block got focus or was last dragged |
 
 What is announced to screen readers and what is not covered: [docs/accessibility.md](docs/accessibility.md).
 

@@ -10,11 +10,12 @@ What the library does, what is checked, and what your application has to add.
 | Arrows | block | Move by 1 pixel, or by one step of the grid |
 | Arrows | handle | Resize by that handle. The top and bottom handles react to Up and Down, the side ones to Left and Right, the corner ones to all four |
 | Shift + arrows | block, handle | 10 times further |
-| Escape | during a drag | Cancel it |
-| Escape | block, handle | Return the block to where it was when it got focus, or after the last drag if that was later |
+| Escape | during a drag or a resize with the pointer | Cancel it, and nothing else |
+| Escape | block, handle | Undo what was done with the arrows since the block got focus or was last dragged |
 
 - Keys work only while the block itself or its handle has focus. Arrows in a field inside the block belong to the field.
 - `isDraggable`, `isResizable`, `axis`, `parentLimitation`, the grid and `aspectRatio` apply to the keyboard too.
+- The state for Escape is remembered before the first arrow. What your code changed before that is not undone.
 - Every key press sends the same events as a drag: `dragstart`, `dragging`, `dragstop`, or the three for resizing.
 - `:keyboard="false"` turns this off and takes the block out of the Tab order.
 - With `preventActiveBehavior` focus does not make the block active, and arrows do nothing until your code sets `isActive`.
@@ -33,7 +34,7 @@ What the library does, what is checked, and what your application has to add.
 
 ## Size of the press area
 
-A handle is drawn as 8 pixels (`stickSize`), but it reacts to a press in an area of 24 × 24 CSS pixels, and 44 × 44 where the main pointer is a finger. In a small block the area is reduced to the distance between neighboring handles, so that they do not overlap.
+A handle is drawn as 8 pixels (`stickSize`), but it reacts to a press in an area of 24 × 24 CSS pixels, and 44 × 44 where the main pointer is a finger. In a small block the area is reduced to the distance between neighboring handles, so that they do not overlap. Large handles are reduced in the same way, but not below 8 pixels. On a block smaller than 16 pixels the handles do overlap.
 
 ## What is checked
 

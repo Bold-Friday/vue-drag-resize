@@ -163,7 +163,7 @@ export interface DragResizeProps {
   z?: number | 'auto';
   /**
    * Visible size of the handles in pixels. The area that reacts to a press is 24 pixels, 44 for fingers; in a small block it is
-   * reduced to the distance between neighboring handles.
+   * reduced to the distance between neighboring handles. Large handles are reduced there too, but not below 8 pixels.
    * With the default value the size can also be set by the CSS variable `--vdr-handle-size`.
    * @default 8
    * @example :stickSize="12"

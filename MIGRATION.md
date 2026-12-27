@@ -89,7 +89,7 @@ If you wrote your own `declare module 'vue-drag-resize'`, delete it: it hides th
 - A drag starts after the pointer has moved by 3 pixels. A plain click sends only `clicked`, no `dragging` and no `dragstop`. Set `:dragThreshold="0"` to start at once.
 - A press on a handle without a movement sends nothing.
 - `dragging` is not sent once more right before `dragstop`.
-- After a real drag the browser's `click` is swallowed, so a button under the pointer does not fire.
+- After a real drag the browser's `click` on the block is swallowed, so a button inside it does not fire. Clicks on the rest of the page are not touched.
 - A press on `input`, `textarea`, `select`, `option` or `contenteditable` does not start a drag. Buttons and links can still be dragged by.
 - The component does not call `preventDefault()` or `stopPropagation()` on a press any more. Your own listeners outside the block now see it. To stop it, write `@clicked.stop`.
 - The component listens to pointer events, not to mouse and touch events. `@mousedown.stop` inside the block no longer prevents dragging: use `dragCancel`, or `@pointerdown.stop`. The argument of `clicked` is a `PointerEvent`, so it has no `touches`. Tests that send `mousedown` must send `pointerdown`, `pointermove` and `pointerup`.
@@ -113,7 +113,7 @@ If you wrote your own `declare module 'vue-drag-resize'`, delete it: it hides th
 - `gridX="0"` or `gridY="0"` turns the grid off along that axis.
 - `w="auto"` and `h="auto"` follow the content until the user resizes that side. In 1.5.4 the size stayed `auto` forever and could not be changed; in 2.x it was measured once.
 - With `parentLimitation` an `auto` side is never larger than the parent. Content that does not fit goes on outside the block; to scroll it, add `overflow: auto` to `.vdr-content` in your CSS.
-- `update:w` and `update:h` may carry `'auto'`: when Escape or `cancel()` returns a block that had this size.
+- `update:w` and `update:h` may carry `'auto'`: when Escape or `cancel()` returns a block that had this size. A block that never had it sends only numbers.
 
 ### Markup and styles
 

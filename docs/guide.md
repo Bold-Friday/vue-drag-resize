@@ -58,7 +58,7 @@ The block has `position: absolute`. Its parent must have:
 ```
 
 - `parentLimitation` keeps the block inside the parent. It also applies to the values from your code: a block that is too large is reduced, then moved inside, and `v-model` gets the new numbers.
-- The size of the parent is measured and followed. If the parent gets smaller, the block moves inside; if there is room again, it returns.
+- The size of the parent is measured and followed. If the parent gets smaller, the block moves inside; if there is room again, it returns. This works during a drag too.
 - To limit the block by another area, set `parentW` and `parentH`.
 - `minw`, `minh`, `maxw` and `maxh` are for the user only. Your code can set any size.
 
@@ -84,7 +84,9 @@ The proportions are those that the block has when the user starts to resize it. 
 <VueDragResize w="auto" h="auto">Any text</VueDragResize>
 ```
 
-The block follows its content until the user resizes it. After that the side that was resized is a number.
+The block follows its content until the user resizes it. After that the side that was resized is a number. Escape during the resize brings `'auto'` back.
+
+With `parentLimitation` such a block is never larger than the parent. Content that does not fit goes on outside it; to scroll it, add `overflow: auto` to `.vdr-content` in your CSS.
 
 ## Active block
 

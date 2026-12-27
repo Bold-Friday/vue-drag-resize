@@ -1,5 +1,5 @@
 /**
- * The scenarios of this file were found by Astra during the review of 3.0. The numbers R01-R17 are from that review.
+ * Mistakes that were found in the review of the code before the release of 3.0. R01-R17 are their numbers in that review.
  */
 import { createRequire } from 'node:module';
 import { mount } from '@vue/test-utils';
@@ -122,6 +122,21 @@ it('R06: after cancel and pointercancel a click elsewhere works', async () => {
   vm.cancel();
   pointer(el, 'pointercancel');
   wrapper.unmount();
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  const button = document.createElement('button');
+  document.body.append(button);
+  try {
+    expect(click(button)).toBe(true);
+  } finally {
+    button.remove();
+  }
+});
+
+it('after Escape and pointercancel the next click on the page works while the block is still there', async () => {
+  const { el } = mountBlock();
+  start(el);
+  await key(document.body, 'Escape');
+  pointer(el, 'pointercancel');
   await new Promise((resolve) => setTimeout(resolve, 5));
   const button = document.createElement('button');
   document.body.append(button);

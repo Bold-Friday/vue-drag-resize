@@ -71,4 +71,4 @@ function undo() {
 - All four values can be changed at once, as `reset()` does. The block moves there without `dragging` or `resizing` events.
 - `dragstop` and `resizestop` come once after a gesture, when `v-model` already has the new numbers. This is the place to save.
 - A press of an arrow key is a gesture too, so every press gets into the history.
-- A change that comes in the middle of a gesture waits until it ends, and then wins over the result of the gesture.
+- A change from your code in the middle of a gesture waits until it ends, and then wins over the result, also if the user presses Escape.
