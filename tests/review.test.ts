@@ -289,9 +289,10 @@ it('#60, #69: removing a block by its key during a gesture does not touch its ne
   expect(boxOf(second!)).toEqual([70, 30, 200, 200]);
 });
 
-it('package.json: types come first for each format, and the tag is next', () => {
+it('package.json: types come first for each format, and the only tag is next', () => {
   const pkg = createRequire(import.meta.url)('vue-drag-resize/package.json');
   expect(pkg.publishConfig.tag).toBe('next');
+  expect(pkg).not.toHaveProperty('tag');
   const entry = pkg.exports['.'];
   for (const mode of ['import', 'require']) expect(Object.keys(entry[mode])[0]).toBe('types');
   expect(entry.import.types).toBe('./dist/index.d.ts');
