@@ -4,7 +4,7 @@
  * All rectangles are in the parent's own coordinates (before any CSS scale). Numbers may be fractional; rounding happens
  * only when values leave the component.
  */
-import type { Axis, Handle } from './types';
+import type { Handle } from './types';
 
 export interface Rect {
   x: number;
@@ -33,7 +33,6 @@ export interface SizeLimits {
 }
 
 export interface MoveOptions {
-  axis?: Axis;
   grid?: Grid;
   bounds?: Bounds;
 }
@@ -79,17 +78,14 @@ function snapPosition(pos: number, size: number, step: number): number {
   return Math.abs(byEnd - pos) < Math.abs(byStart - pos) ? byEnd : byStart;
 }
 
-/** Moves `start` by `dx`, `dy`. An axis that is not allowed to move is left exactly as it was. */
+/** Moves `start` by `dx`, `dy`. */
 export function moveRect(start: Rect, dx: number, dy: number, options: MoveOptions = {}): Rect {
-  const { axis = 'both', grid = NO_GRID, bounds = NO_BOUNDS } = options;
-  const next = { ...start };
-  if (axis === 'both' || axis === 'x') {
-    next.x = clampPosition(snapPosition(start.x + dx, start.w, grid.x), start.w, bounds.w);
-  }
-  if (axis === 'both' || axis === 'y') {
-    next.y = clampPosition(snapPosition(start.y + dy, start.h, grid.y), start.h, bounds.h);
-  }
-  return next;
+  const { grid = NO_GRID, bounds = NO_BOUNDS } = options;
+  return {
+    ...start,
+    x: clampPosition(snapPosition(start.x + dx, start.w, grid.x), start.w, bounds.w),
+    y: clampPosition(snapPosition(start.y + dy, start.h, grid.y), start.h, bounds.h),
+  };
 }
 
 export function sideX(handle: Handle): Side {
@@ -107,13 +103,16 @@ function rawSize(pos: number, size: number, side: Side, delta: number, step: num
   return size;
 }
 
-/** The largest size the area allows while the opposite edge (or the center) stays in place. Never less than now. */
+/**
+ * The largest size the area allows while the opposite edge (or the center) stays in place. No limit if the block starts outside:
+ * the area has become smaller during the gesture, and the result is fitted into it later.
+ */
 function roomFor(pos: number, size: number, side: Side, area: number): number {
-  if (area === Infinity) return Infinity;
+  // The same subtraction as in `clampPosition()`, so that a block at the edge does not count as outside.
+  if (area === Infinity || pos < 0 || pos > area - size) return Infinity;
   const before = pos + size;
   const after = area - pos;
-  const room = side === 1 ? after : side === -1 ? before : 2 * Math.min(before, after) - size;
-  return Math.max(size, room);
+  return Math.max(size, side === 1 ? after : side === -1 ? before : 2 * Math.min(before, after) - size);
 }
 
 /** Puts a block of a new size so that the edge opposite to the handle (or the center) stays in place. */

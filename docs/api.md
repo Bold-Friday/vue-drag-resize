@@ -296,7 +296,7 @@ Nothing is put off until the end of the gesture:
 - While the user holds the block, the pointer decides about the sides that the gesture changes: `x` and `y` in a drag, all four in a resize. A value from your code for such a side is shown at once and stays until the next movement of the pointer.
 - The other sides, `w` and `h` in a drag, follow your code at once and keep your value.
 - With `v-model` the value of your application wins after every step. If it has stored another number than the one from `update:x`, or has not stored it at all, the block takes the number of the application.
-- A cancel returns only what the gesture has changed. A new `w` that your code has set during a drag stays.
+- A cancel returns only the sides that the gesture owns: `x` and `y` after a drag, all four after a resize. A new `w` that your code has set during a drag stays.
 - New limits (`parentLimitation`, `parentW`, `parentH`, the size of the parent) apply at once.
 
 ## Events
@@ -434,7 +434,7 @@ Resizes the block. Respects `parentLimitation`, but not `minw`, `minh`, `maxw`, 
 
 #### `cancel()`
 
-Stops the current gesture and returns what it has changed: the position after a drag, the position and the size after a resize. A size that was `'auto'` is `'auto'` again. Sends `dragstop` or `resizestop`.
+Stops the current gesture and returns what it has changed: the position after a drag, the position and the size after a resize. A size that was `'auto'` is `'auto'` again. Sends `dragstop` or `resizestop` on the next tick.
 
 ## Slot
 

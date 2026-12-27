@@ -81,7 +81,17 @@ If you wrote your own `declare module 'vue-drag-resize'`, delete it: it hides th
 - `minw`, `minh`, `maxw`, `maxh` and the grid limit only the user. Your code may set a smaller size or a position between the grid lines.
 - With `parentLimitation` the values from code, including the first ones, are brought inside the parent: a block that is too large is reduced, then moved inside. `update:x` and the other `update:` events tell you the new values.
 - When the parent changes its size, a block with `parentLimitation` moves inside the new limits, and returns when there is room again.
-- Values from your code apply at once, also while the user holds the block. During a drag the pointer decides about `x` and `y`: your new `x` stays only until the next movement, but a new `w` or `h` stays for good. During a resize the pointer decides about all four. With `v-model` your value is checked after every step: if you store another number, or keep the old one, the block takes it. So store the value right away in the handler of `update:x`; if you store it later, for example with a debounce, the block jumps back in the meantime. Escape and `cancel()` return only what the gesture has changed.
+- Values from your code apply at once, also while the user holds the block. During a drag the pointer decides about `x` and `y`: your new `x` stays only until the next movement, but a new `w` or `h` stays for good. During a resize the pointer decides about all four. With `v-model` your value is checked after every step: if you store another number, or keep the old one, the block takes it. So store the value right away in the handler of `update:x`; if you store it later, for example with a debounce, the block jumps back in the meantime. Escape and `cancel()` return the sides that the gesture owns: `x` and `y` after a drag (only one of them with `axis="x"` or `axis="y"`), all four after a resize.
+- A handler of `update:x` next to `:x` makes the block controlled, even if it only shows a hint. An editor that writes the position to its store once, in `dragstop`, must not bind it: the store keeps the old `x` during the drag, so the block would stand still. Show the hint in `dragging`:
+
+  ```html
+  <!-- The block does not move: `item.x` is the same until the end of the drag. -->
+  <VueDragResize :x="item.x" @update:x="hint = $event" @dragstop="save" />
+
+  <!-- Works. -->
+  <VueDragResize :x="item.x" @dragging="hint = $event.left" @dragstop="save" />
+  ```
+
 - A new limit (`parentLimitation`, the size of the parent) during a gesture applies at once, without one more `dragging` or `resizing`.
 - With `v-model:x` (or `:x` together with `@update:x`) your value is the final one. If you do not store the new value, the block returns. Without `@update:x` the block stays where the user has put it, as before.
 
@@ -89,7 +99,9 @@ If you wrote your own `declare module 'vue-drag-resize'`, delete it: it hides th
 
 - A drag starts after the pointer has moved by 3 pixels. A plain click sends only `clicked`, no `dragging` and no `dragstop`. Set `:dragThreshold="0"` to start at once.
 - A press on a handle without a movement sends nothing.
-- `dragging` is not sent once more right before `dragstop`.
+- `dragging` is not sent once more right before `dragstop`. The release does not move the block: the result is what is on the screen.
+- After `cancel()`, Escape and an arrow key `dragstop` or `resizestop` comes on the next tick of Vue, with the values that your page has accepted.
+- A change of `axis` during a drag works from the next drag.
 - After a real drag the browser's `click` on the block is swallowed, so a button inside it does not fire. Clicks on the rest of the page are not touched.
 - A press on `input`, `textarea`, `select`, `option` or `contenteditable` does not start a drag. Buttons and links can still be dragged by.
 - The component does not call `preventDefault()` or `stopPropagation()` on a press any more. Your own listeners outside the block now see it. To stop it, write `@clicked.stop`.

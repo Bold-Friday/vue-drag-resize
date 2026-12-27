@@ -316,7 +316,7 @@ export interface DragResizeMethods {
    */
   resizeTo(w: number, h: number): void;
   /**
-   * Stops the current gesture and puts the block back where it was. Sends `dragstop` or `resizestop`.
+   * Stops the current gesture and puts the block back where it was. Sends `dragstop` or `resizestop` on the next tick.
    * @example block.value.cancel()
    */
   cancel(): void;

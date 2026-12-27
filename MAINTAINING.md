@@ -111,6 +111,8 @@ It uses `nuxt generate`. A running server after `nuxt build` is not checked. `no
 
 `npm test` runs in happy-dom, which has no layout. `tests/setup.ts` replaces the size of the parent and of the content, `ResizeObserver` (a test calls it) and `setPointerCapture` (only recorded).
 
+`tests/sequences.test.ts` plays random sequences of actions and checks the rules that must always hold. When you change the gestures or the values, raise `ROUNDS` for one run. About one failure in 500 rounds comes from happy-dom, which ignores a position like `7e-15px`.
+
 `npm run test:browser` and `node demo/check.mjs` run in desktop Chrome. Touch there is emulated.
 
 Nobody has checked yet, and only a person can:
@@ -129,7 +131,7 @@ When you have checked something, change this list and [docs/accessibility.md](do
 - The labels of the handles and the description of the block for screen readers are only in English. There is no prop for a translation.
 - On a block smaller than 16 pixels (in the coordinates of the parent) the handles overlap: they do not get smaller than 8 pixels, so that the handles of a block without a size do not disappear.
 - With a `v-model` that stores the number later (a debounce) the block jumps back to the old value after every step of a gesture: on the next tick the value of the owner wins. [MIGRATION.md](MIGRATION.md) says to store the value in the handler.
-- If an application binds `update:x`, never stores the number, and its `x` is outside the parent, the corrected number is sent again with the next gesture or change. There is no loop of events, and there is a test.
+- If an application binds `update:x`, never stores the number, and its `x` is outside the parent, the corrected number is sent again after each gesture that has moved the block along `x`. There is no loop of events, and there is a test.
 - The click after a drag is recognized by `detail` greater than zero and by `pointerId` when the click has one. Chrome sends it so. Safari and Firefox are not checked: if their `detail` is 0, the click after a drag passes.
 - While the finger or the button of a cancelled gesture is still down, a second press on the same block is not taken.
 - A corner handle takes 12 pixels inside the block. If a selection of text ends there, Chrome drops it. A padding inside the block helps.
@@ -147,7 +149,8 @@ Values and `v-model`:
 
 - For every side the component remembers the last number that the owner has: received from it or sent to it. A new value is compared with that number and applied at once if it is different: whoever wrote last is right, and nothing is put off until the end of a gesture. So 10 → 20 → 10 brings the block back to 10, and a 10 that comes back while the exact value is 10.4 changes nothing. If the application itself sets 10.4 and then 10, that is a change.
 - If both `x` and `update:x` are bound, the owner has the last word after every step: when it has not stored the new number, the block takes the number of the owner. Vue's `defineModel()` works in the same way.
-- A gesture owns the sides that it changes: `x` and `y` in a drag, all four in a resize. Every movement counts them again from the start of the gesture, so a value from code for such a side lives until the next movement. The other sides are not touched, not sent, and not returned by a cancel.
+- A gesture owns the sides that it changes: `x` and `y` in a drag, all four in a resize. Every movement counts them again from the start of the gesture, so a value from code for such a side lives until the next movement. The other sides are not touched, not sent, and not returned by a cancel. The axis of a drag is chosen at its first movement.
+- A number that the owner has refused is not sent again until that side changes. When the refusal makes the limits move another side, that side is sent.
 - `minw`, `minh`, `maxw`, `maxh` and the grid limit the user, not the code. `moveTo()` and `resizeTo()` behave as a change of props and do nothing during a gesture.
 - A block that was moved because the parent got smaller returns when there is room again. Without it a window that opens with an animation from zero height would flatten its blocks.
 
@@ -157,7 +160,8 @@ Gestures:
 - `activated` is sent for a block that appears active, `deactivated` is not sent for one that appears inactive.
 - A resize starts with the first movement. `dragThreshold` is only for dragging.
 - Every arrow key is a complete gesture. Escape from the keyboard sends the same three events, so that an application that saves in `dragstop` learns about the return.
-- `pointercancel` ends the gesture where it is.
+- `pointercancel` ends the gesture where it is. So does a release: it calculates nothing, even if it comes from another point than the last movement.
+- The end event of an arrow key, of Escape and of `cancel()` waits for the next tick. These change the block and end the gesture at once, and the owner may refuse the new numbers. After a release there is nothing to wait for: the owner has answered the last movement already.
 - `touch-action` is not set on the body of an inactive block with `preventActiveBehavior`: it cannot be dragged.
 - The press areas of the handles grow outwards on touch screens. Otherwise a small block could not be grabbed.
 

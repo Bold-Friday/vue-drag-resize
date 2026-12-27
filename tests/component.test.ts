@@ -257,8 +257,8 @@ describe('v-model', () => {
     expect(sent('update:x')).toEqual([[400]]);
     await drag(el, -100, 0);
     for (let i = 0; i < 10; i++) await nextTick();
-    // 400 once more: the drag starts from 400, and the owner still has 450.
-    expect(sent('update:x')).toEqual([[400], [400], [300]]);
+    // The last 400: the owner keeps 450, and this is brought inside the parent again.
+    expect(sent('update:x')).toEqual([[400], [300], [400]]);
     expect(box()[0]).toBe(400);
   });
 

@@ -40,20 +40,6 @@ describe('moveRect', () => {
   });
 
   it.each([
-    ['x', r(15, 0, 10, 10)],
-    ['y', r(0, 7, 10, 10)],
-    ['both', r(15, 7, 10, 10)],
-    ['none', r(0, 0, 10, 10)],
-  ] as const)('axis %s', (axis, expected) => {
-    expect(moveRect(r(0, 0, 10, 10), 15, 7, { axis })).toEqual(expected);
-  });
-
-  it('does not snap or limit the axis that may not move', () => {
-    const start = r(13, 777, 10, 10);
-    expect(moveRect(start, 40, 40, { axis: 'x', grid: { x: 50, y: 50 }, bounds: area })).toEqual(r(50, 777, 10, 10));
-  });
-
-  it.each([
     [-1000, -1000, 0, 0],
     [1000, 1000, 400, 350],
     [1000, -1000, 400, 0],
@@ -143,8 +129,8 @@ describe('resizeRect without ratio', () => {
     expect(resizeRect(r(100, 100, 100, 100), 'tl', -999, -999, options)).toEqual(r(0, 0, 200, 200));
   });
 
-  it('a block outside the area does not jump when it is resized', () => {
-    expect(resizeRect(r(450, 0, 100, 100), 'mr', 5, 0, { ...FREE, bounds: area })).toEqual(r(450, 0, 100, 100));
+  it('a block that starts outside the area is not limited by it: the result is fitted later', () => {
+    expect(resizeRect(r(450, 0, 100, 100), 'mr', 5, 0, { ...FREE, bounds: area })).toEqual(r(450, 0, 105, 100));
     expect(resizeRect(r(450, 0, 100, 100), 'mr', -5, 0, { ...FREE, bounds: area })).toEqual(r(450, 0, 95, 100));
   });
 
