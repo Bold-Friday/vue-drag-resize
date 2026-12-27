@@ -23,6 +23,42 @@ async function dragBy(page: Page, target: Locator, dx: number, dy: number, relea
   if (release) await page.mouse.up();
 }
 
+/**
+ * The first press on an inactive block shows the handles, and one of them is right under the pointer. The click still belongs to
+ * what was pressed. The numbers are the center of the button in a block of 200 x 120.
+ */
+async function pressUnderHandles(page: Page, press: (x: number, y: number) => Promise<void>) {
+  const pressCenter = async (target: Locator) => {
+    const box = (await target.boundingBox())!;
+    await press(box.x + box.width / 2, box.y + box.height / 2);
+  };
+  const block = area(page, 'corners').locator('.vdr');
+  const button = area(page, 'corner-button');
+  for (const [name, x, y] of [
+    ['6 pixels from the corner', 6, 6],
+    ['10 pixels from the corner', 10, 10],
+    ['16 pixels from the corner', 16, 16],
+    ['26 pixels from the corner', 26, 26],
+    ['6 pixels from the middle of a side', 6, 60],
+    ['at the side, away from the handles', 46, 6],
+  ] as const) {
+    await page.reload();
+    await area(page, 'corners').scrollIntoViewIfNeeded();
+    await button.evaluate((el, [x, y]) => Object.assign(el.style, { left: `${x - 6}px`, top: `${y - 6}px` }), [x, y] as const);
+    await pressCenter(button);
+    await expect(block, name).toHaveClass(/active vdr--active/);
+    await expect(button, name).toHaveText('1');
+  }
+  await page.reload();
+  await area(page, 'corners').scrollIntoViewIfNeeded();
+  await pressCenter(area(page, 'corner-link'));
+  await expect(page).toHaveURL(/#corner$/);
+  await page.reload();
+  await area(page, 'corners').scrollIntoViewIfNeeded();
+  await pressCenter(area(page, 'corner-checkbox'));
+  await expect(area(page, 'corner-checkbox')).toBeChecked();
+}
+
 test('drags a block by its text, without selecting it', async ({ page }) => {
   const block = area(page, 'basic').locator('.vdr');
   await dragBy(page, block, 60, 40);
@@ -67,6 +103,15 @@ test('a button is clicked without a movement and is not clicked after a drag', a
   await expect(button).toHaveText('Button 1');
   await button.click();
   await expect(button).toHaveText('Button 2');
+});
+
+test('the press that selects a block clicks what is under a handle, the next one takes the handle', async ({ page }) => {
+  await pressUnderHandles(page, (x, y) => page.mouse.click(x, y));
+  // The last press was on the bottom left corner. The handle there works at once, from the same place.
+  const block = area(page, 'corners').locator('.vdr');
+  await dragBy(page, area(page, 'corner-checkbox'), -20, 10);
+  expect(await boxIn(area(page, 'corners'), block)).toEqual([30, 40, 220, 130]);
+  await expect(area(page, 'corner-checkbox')).toBeChecked();
 });
 
 test('a block can be dragged by a link and by a picture', async ({ page }) => {
@@ -232,5 +277,20 @@ test.describe('touch', () => {
     await swipe(parent.locator('p'), 0, -80);
     await expect.poll(scroll).toBeGreaterThan(before + 30);
     expect(await boxIn(parent, parent.locator('.vdr'))).toEqual([44, 52, 200, 120]);
+  });
+
+  test('the tap that selects a block clicks what is under a handle, then a finger takes the handle', async ({ page }) => {
+    await pressUnderHandles(page, (x, y) => page.touchscreen.tap(x, y));
+    const block = area(page, 'corners').locator('.vdr');
+    const box = (await area(page, 'corner-checkbox').boundingBox())!;
+    const [x, y] = [box.x + 6, box.y + 6];
+    const client = await page.context().newCDPSession(page);
+    const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', points: { x: number; y: number }[]) =>
+      client.send('Input.dispatchTouchEvent', { type, touchPoints: points });
+    await send('touchStart', [{ x, y }]);
+    for (let i = 1; i <= 5; i++) await send('touchMove', [{ x: x - 4 * i, y: y + 2 * i }]);
+    await send('touchEnd', []);
+    expect(await boxIn(area(page, 'corners'), block)).toEqual([30, 40, 220, 130]);
+    await expect(area(page, 'corner-checkbox')).toBeChecked();
   });
 });

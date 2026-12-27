@@ -116,6 +116,7 @@ A press on a button outside also makes the block inactive, before the button get
 
 - `input`, `textarea`, `select` and `contenteditable` take focus and text, and never start a drag.
 - Buttons and links can be pressed. The block can also be dragged by them; after a real drag the button is not pressed. The browser's own drag of pictures and links is turned off where the block can be dragged.
+- On a selected block a handle takes 12 pixels inside the block, and a press there goes to the handle. Place buttons and links further from the corners and from the middles of the sides, or leave out the handles you do not need with `sticks`.
 - A drag begins after 3 pixels (`dragThreshold`), so a click stays a click.
 - `dragHandle=".title"` allows dragging only by these elements, `dragCancel=".text"` forbids it for these.
 

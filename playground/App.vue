@@ -8,7 +8,7 @@ const model = reactive({ x: 20, y: 20, w: 200, h: 100, isActive: false });
 const nested = reactive({ x: 20, y: 20 });
 const limited = ref(true);
 const parentWidth = ref(360);
-const clicks = reactive({ button: 0, link: 0 });
+const clicks = reactive({ button: 0, link: 0, corner: 0 });
 const text = ref('');
 const log = ref<string[]>([]);
 const shownX = ref(99);
@@ -162,6 +162,17 @@ function setAll() {
     </section>
 
     <section>
+      <h2>Button, link and checkbox under the handles</h2>
+      <div class="area" data-test="corners">
+        <VueDragResize :x="50" :y="40" :w="200" :h="120">
+          <button data-test="corner-button" class="corner" style="left: 0; top: 0" @click="clicks.corner++">{{ clicks.corner }}</button>
+          <a href="#corner" data-test="corner-link" class="corner" style="right: 0; top: 0">L</a>
+          <input data-test="corner-checkbox" type="checkbox" class="corner" style="left: 0; bottom: 0" />
+        </VueDragResize>
+      </div>
+    </section>
+
+    <section>
       <h2>useDragResize() with its own markup</h2>
       <div class="area" data-test="headless"><Headless>picture</Headless></div>
     </section>
@@ -192,6 +203,16 @@ h2 {
 }
 .bar {
   background: #b9cbe8;
+}
+.corner {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font-size: 10px;
+  line-height: 12px;
 }
 .scaled {
   position: absolute;

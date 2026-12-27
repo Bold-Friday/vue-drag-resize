@@ -4,17 +4,17 @@ Every page starts with a line "Source:". Links lead to the same pages on GitHub;
 
 - Line 21, README.md: vue-drag-resize. Example; What the component needs; Props; Events; Methods; Keyboard; Styles; Nuxt and other server rendering; Without a build step; Your own markup: `useDragResize()`; Questions; Recipes; Moving from 1.x or 2.x; Contributing; License
 - Line 354, docs/guide.md: Guide. Install; The first block; The parent; Limits; Grid; Proportions; Size of the content; Active block; What is inside the block; Touch; Next
-- Line 486, docs/api.md: API. Props; Events; Methods; Slot; CSS classes; CSS variables; `useDragResize()`; Types
-- Line 1158, docs/accessibility.md: Accessibility. Keyboard; Screen readers; Size of the press area; What is checked; What your application has to add
-- Line 1258, docs/recipes/action-button-outside.md: Action button outside the block
-- Line 1326, docs/recipes/controlled-position.md: Position from code, undo and saving
-- Line 1407, docs/recipes/dashboard-widgets-on-grid.md: Dashboard widgets on a grid
-- Line 1506, docs/recipes/image-crop-box.md: Image crop box
-- Line 1597, docs/recipes/nuxt.md: Nuxt
-- Line 1633, docs/recipes/signature-on-document.md: Signature on a document
-- Line 1708, docs/recipes/window-with-title-bar.md: Window with a title bar
-- Line 1795, docs/recipes/zoomable-canvas.md: Zoomable canvas
-- Line 1866, MIGRATION.md: Migration to 3.0. From 1.x (Vue 2); From 2.x (Vue 3); Coming from a fork or from `vue-drag-resize/src`; What behaves differently
+- Line 487, docs/api.md: API. Props; Events; Methods; Slot; CSS classes; CSS variables; `useDragResize()`; Types
+- Line 1159, docs/accessibility.md: Accessibility. Keyboard; Screen readers; Size of the press area; What is checked; What your application has to add
+- Line 1259, docs/recipes/action-button-outside.md: Action button outside the block
+- Line 1327, docs/recipes/controlled-position.md: Position from code, undo and saving
+- Line 1408, docs/recipes/dashboard-widgets-on-grid.md: Dashboard widgets on a grid
+- Line 1507, docs/recipes/image-crop-box.md: Image crop box
+- Line 1598, docs/recipes/nuxt.md: Nuxt
+- Line 1634, docs/recipes/signature-on-document.md: Signature on a document
+- Line 1709, docs/recipes/window-with-title-bar.md: Window with a title bar
+- Line 1796, docs/recipes/zoomable-canvas.md: Zoomable canvas
+- Line 1867, MIGRATION.md: Migration to 3.0. From 1.x (Vue 2); From 2.x (Vue 3); Coming from a fork or from `vue-drag-resize/src`; What behaves differently
 
 ---
 
@@ -468,6 +468,7 @@ A press on a button outside also makes the block inactive, before the button get
 
 - `input`, `textarea`, `select` and `contenteditable` take focus and text, and never start a drag.
 - Buttons and links can be pressed. The block can also be dragged by them; after a real drag the button is not pressed. The browser's own drag of pictures and links is turned off where the block can be dragged.
+- On a selected block a handle takes 12 pixels inside the block, and a press there goes to the handle. Place buttons and links further from the corners and from the middles of the sides, or leave out the handles you do not need with `sticks`.
 - A drag begins after 3 pixels (`dragThreshold`), so a click stays a click.
 - `dragHandle=".title"` allows dragging only by these elements, `dragCancel=".text"` forbids it for these.
 
