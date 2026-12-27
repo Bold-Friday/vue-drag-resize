@@ -1,0 +1,95 @@
+# Migration to 3.0
+
+In most projects it is enough to change the version. The props and events have the same names, types and default values.
+
+```bash
+npm install vue-drag-resize@3
+```
+
+| Your Vue | Version of vue-drag-resize |
+| --- | --- |
+| 3.3 or newer | 3.x |
+| 2.x | 1.5.4 |
+
+## From 1.x (Vue 2)
+
+1. Move the project to Vue 3.3 or newer. Version 3 does not work with Vue 2.
+2. `Vue.component('vue-drag-resize', VueDragResize)` becomes `app.component('VueDragResize', VueDragResize)`. Both `<VueDragResize>` and `<vue-drag-resize>` work after that.
+3. The named export `install` is gone. Register the component as shown above, or import it where you use it.
+4. With a `<script>` tag the component no longer registers itself. The global `VueDragResize` is now the component itself, not an object with `default`:
+
+   ```html
+   <script src="https://cdn.jsdelivr.net/npm/vue@3"></script>
+   <script src="https://cdn.jsdelivr.net/npm/vue-drag-resize@3"></script>
+   <script>
+     Vue.createApp({ /* ... */ }).component('VueDragResize', VueDragResize).mount('#app');
+   </script>
+   ```
+
+5. Read the list "What behaves differently" below.
+
+## From 2.x (Vue 3)
+
+1. Update Vue to 3.3 or newer.
+2. Remove the workarounds: a changing `key`, `setTimeout` or `nextTick` around `x`, `y`, `w`, `h`, `@mousedown.stop` on fields, your own `.d.ts` file, a patched copy of the component.
+3. Read the list below.
+
+## What behaves differently
+
+### Changing props from code
+
+- A new `x`, `y`, `w` or `h` is applied exactly as given. It does not make the block active and sends no `clicked`, `activated`, `dragging`, `dragstop`, `resizing` or `resizestop`. If you relied on these events after your own change, do that work where you change the value.
+- `minw`, `minh`, `maxw`, `maxh` and the grid limit only the user. Your code may set a smaller size or a position between the grid lines.
+- With `parentLimitation` the values from code, including the first ones, are brought inside the parent: a block that is too large is reduced, then moved inside. `update:x` and the other `update:` events tell you the new values.
+- When the parent changes its size, a block with `parentLimitation` moves inside the new limits, and returns when there is room again.
+- Props changed during a gesture wait until it ends.
+- With `v-model:x` (or `:x` together with `@update:x`) your value is the final one. If you do not store the new value, the block returns after the gesture. Without `@update:x` the block stays where the user has put it, as before.
+
+### Press, click and drag
+
+- A drag starts after the pointer has moved by 3 pixels. A plain click sends only `clicked`, no `dragging` and no `dragstop`. Set `:dragThreshold="0"` to start at once.
+- A press on a handle without a movement sends nothing.
+- `dragging` is not sent once more right before `dragstop`.
+- After a real drag the browser's `click` is swallowed, so a button under the pointer does not fire.
+- A press on `input`, `textarea`, `select`, `option` or `contenteditable` does not start a drag. Buttons and links can still be dragged by.
+- The component does not call `preventDefault()` or `stopPropagation()` on a press any more. Your own listeners outside the block now see it. To stop it, write `@clicked.stop`.
+- The component listens to pointer events, not to mouse and touch events. `@mousedown.stop` inside the block no longer prevents dragging: use `dragCancel`, or `@pointerdown.stop`. The argument of `clicked` is a `PointerEvent`, so it has no `touches`. Tests that send `mousedown` must send `pointerdown`, `pointermove` and `pointerup`.
+- `@dragstart` on the component is now the component's own event. Before, it was the browser's event of the root element.
+- On touch screens the body of the block does not scroll the page while the block can be dragged. With `dragHandle` only the handle blocks scrolling; with `axis="x"` or `axis="y"` the page scrolls in the other direction.
+
+### Active state
+
+- A press on another block deactivates this one. Before, both stayed active.
+- `deactivated` is not sent when an inactive block appears on the page. `activated` is still sent for a block with `isActive`.
+- The handles are visible only while they work. Before, with `isActive="true"` they stayed visible after a press outside but did nothing.
+- Focus from the keyboard makes the block active, and arrows move it. `:keyboard="false"` turns this off and takes the block out of the tab order. In 1.x the block could not take focus at all.
+- In nested blocks only the closest one reacts.
+
+### Geometry
+
+- With `axis="x"` or `axis="y"` the other coordinate never changes. Before, `snapToGrid` could move it to the grid.
+- With `aspectRatio` and `snapToGrid` the leading side snaps to the grid and the other one keeps the ratio.
+- With `aspectRatio` and without `parentLimitation` the edge handles are not limited by the parent.
+- A block that is already smaller than `minw` or `minh` keeps its size until the user makes it larger.
+- `gridX="0"` or `gridY="0"` turns the grid off along that axis.
+- `w="auto"` and `h="auto"` follow the content until the user resizes that side. In 1.5.4 the size stayed `auto` forever and could not be changed; in 2.x it was measured once.
+
+### Markup and styles
+
+- All old class names are still there. New elements: a hidden text for screen readers in the active block.
+- The styles are added to the start of `<head>`, so your styles win over them. For server rendering (Nuxt) and for a strict Content Security Policy import the file yourself:
+
+  ```js
+  import 'vue-drag-resize/style.css';
+  ```
+
+  To use only your own styles, set `--vdr-css: 1` on `:root`.
+- The size and position of the handles come from CSS, not from inline styles. Use `stickSize` or `--vdr-handle-size` to change the size.
+- The rule for `.content-container` no longer applies to elements of your page with the same class.
+
+### Package
+
+- `dist/index.js` is an ES module. `require('vue-drag-resize')` gets `dist/index.cjs`; the component is in `.default` or `.VueDragResize`.
+- The types are included.
+- Through a template ref only `moveTo()`, `resizeTo()` and `cancel()` are available. Internal fields such as `left` or `width` are not: listen to the events or use `v-model`.
+- Vue no longer warns about a wrong number, such as a negative `gridX`. TypeScript reports wrong types.
