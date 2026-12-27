@@ -16,6 +16,12 @@
 
 > Vue Component for draggable and resizable elements.
 
+> **This version is for Vue 2.** For Vue 3.3 or newer: `npm i vue-drag-resize@next`, see the [new README](https://github.com/Bold-Friday/vue-drag-resize#readme).
+>
+> **Warning:** plain `npm i vue-drag-resize` will install 3.x, for Vue 3, no earlier than 2027-01-11. Projects on Vue 2 should write `vue-drag-resize@vue2` or `^1.5.5`.
+>
+> The project is now maintained by [Bold Friday](https://boldfriday.com). The code of 1.5.5 is the same as in 1.5.4: only the links, the author and this README have changed.
+
 ## Table of Contents
 
 * [Features](#features)
@@ -27,7 +33,7 @@
 
 ### Demo
 
-[Demo](http://kirillmurashov.com/vue-drag-resize)
+[Demo of version 3](https://boldfriday.com/vue-drag-resize/)
 
 ### Features
 
@@ -44,7 +50,7 @@
 ## Install and basic usage
 
 ```bash
-$ npm i -s vue-drag-resize
+$ npm i -s vue-drag-resize@vue2
 ```
 
 
