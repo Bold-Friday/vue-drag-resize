@@ -1,7 +1,6 @@
 # Builds somebody else's open project with this version of the library. Only by hand.
 #
 # It runs code that we have not written. So: read-only permissions, no secrets, no caches, no saved login.
-# Ready values for the fields: docs/outreach/migration-trials.md
 name: Migration trial
 
 on:

@@ -89,7 +89,7 @@ By hand:
 
 ## Address of the demo
 
-`https://bold-friday.github.io/vue-drag-resize/` is in `README.md`, `README.zh-CN.md`, `llms.txt`, `package.json` (`homepage`), `.github/workflows/demo-check.yml`, `docs/outreach/release-note.md` and in the generated `llms-full.txt` and `demo/public/llms*.txt`. To change it:
+`https://bold-friday.github.io/vue-drag-resize/` is in `README.md`, `README.zh-CN.md`, `llms.txt`, `package.json` (`homepage`), `.github/workflows/demo-check.yml` and in the generated `llms-full.txt` and `demo/public/llms*.txt`. To change it:
 
 ```bash
 git grep -l 'https://bold-friday.github.io/vue-drag-resize/' -- ':!MAINTAINING.md' |
