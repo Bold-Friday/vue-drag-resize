@@ -131,17 +131,14 @@ function pointOf(event: PointerEvent): Point {
 /** Position and size, and which sides take the size of the content. */
 interface Snapshot {
   rect: Rect;
-  /** What was asked for before the limits, if it is not `rect`. */
-  wanted?: Rect;
   auto: { w: boolean; h: boolean };
 }
 
 /** `base` with the given sides of `other`. */
-function withSides(base: Snapshot, sides: Side[], other: Snapshot): Required<Snapshot> {
-  const next = { rect: { ...base.rect }, wanted: { ...(base.wanted ?? base.rect) }, auto: { ...base.auto } };
+function withSides(base: Snapshot, sides: Side[], other: Snapshot): Snapshot {
+  const next = { rect: { ...base.rect }, auto: { ...base.auto } };
   for (const side of sides) {
     next.rect[side] = other.rect[side];
-    next.wanted[side] = (other.wanted ?? other.rect)[side];
     if (side === 'w' || side === 'h') next.auto[side] = other.auto[side];
   }
   return next;
@@ -360,7 +357,7 @@ export function useDragResize(
   }
 
   function snapshot(): Snapshot {
-    return { rect: rect.value, wanted, auto: { ...auto } };
+    return { rect: rect.value, auto: { ...auto } };
   }
 
   function isAuto(side: Side, state: Snapshot['auto'] = auto): boolean {
@@ -461,11 +458,11 @@ export function useDragResize(
   /** Changes only the given sides. */
   function apply(sides: Side[], next: Snapshot, show = settle) {
     const merged = withSides({ rect: wanted, auto }, sides, next);
-    wanted = opt('parentLimitation') ? merged.wanted : merged.rect;
+    wanted = merged.rect;
     Object.assign(auto, merged.auto);
     for (const side of sides) {
       refused[side] = undefined;
-      if (side === 'x' || side === 'y') held[side] = next.rect[side];
+      if (side === 'x' || side === 'y') delete held[side];
     }
     show();
   }

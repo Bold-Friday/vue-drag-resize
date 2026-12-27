@@ -497,6 +497,8 @@ Resizes the block. Respects `parentLimitation`, but not `minw`, `minh`, `maxw`, 
 
 Stops the current gesture and returns what it has changed: the position after a drag, the position and the size after a resize. A size that was `'auto'` is `'auto'` again. Sends `dragstop` or `resizestop` after your application has answered to the returned values, usually on the next tick.
 
+The block returns to where it was seen when the gesture began. If a smaller parent had moved or reduced it before that, it keeps this place and size after `cancel()` or Escape, also when the parent has room again.
+
 ## Slot
 
 The default slot is the content of the block. The slot has no props.

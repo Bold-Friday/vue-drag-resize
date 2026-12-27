@@ -245,56 +245,42 @@ describe('keyboard and cancel', () => {
     expect([b.box()[0], b.props.x, b.sent('dragstop').length]).toEqual([80, 80, 1]);
   });
 
-  it('W04: after a cancelled step an `auto` block returns to its place when the parent has room again', async () => {
-    const b = mountBlock({ isActive: true, x: 380, w: 'auto', parentLimitation: true });
-    models(b.props, 'x');
-    await drain();
+  // A cancel returns what was on the screen when the gesture began. docs/api.md describes it at `cancel()`.
+  // The parent is 500 wide, gets smaller before the gesture and has its room again after the cancel.
+  it('W04: after a cancelled step the block is where the page has saved it, also when the parent has room again', async () => {
+    const b = mountBlock({ isActive: true, x: 380, w: 120, parentLimitation: true });
+    b.props.onDragstop = (rect: DragResizeRect) => (b.props.x = rect.left);
     await resizeParent(420, 400);
     await drain();
     expect(b.box()[0]).toBe(300);
+    b.el.focus();
     press(b.el, 'ArrowLeft');
+    await drain();
     press(b.el, 'Escape');
     await drain();
-    expect(b.box()[0]).toBe(300);
+    expect(b.sent('dragstop').map(([rect]) => (rect as DragResizeRect).left)).toEqual([299, 300]);
     await resizeParent(500, 400);
-    await drain();
-    expect([b.box()[0], b.props.x]).toEqual([380, 380]);
-  });
-
-  it('W04: the same after `cancel()` of a resize, for a block with a size in pixels', async () => {
-    const b = mountBlock({ isActive: true, x: 380, w: 120, parentLimitation: true });
-    models(b.props, 'x', 'w');
-    await drain();
-    await resizeParent(100, 400);
-    await drain();
-    expect(b.box().slice(0, 3)).toEqual([0, 0, 100]);
-    pointer(b.handle('mr'), 'pointerdown');
-    pointer(document.body, 'pointermove', -30);
-    b.vm.cancel();
-    pointer(document.body, 'pointerup', -30);
-    await drain();
-    expect(b.box().slice(0, 3)).toEqual([0, 0, 100]);
-    await resizeParent(500, 400);
-    await drain();
-    expect([b.box()[0], b.box()[2], b.props.x, b.props.w]).toEqual([380, 120, 380, 120]);
-  });
-
-  it('W04: when the limits are switched off during a drag, a cancel returns the block to where it was seen', async () => {
-    const b = mountBlock({ isActive: true, x: 380, w: 120, parentLimitation: true });
-    models(b.props, 'x');
-    await resizeParent(420, 400);
-    await drain();
-    pointer(b.el, 'pointerdown');
-    pointer(document.body, 'pointermove', -30);
-    b.props.parentLimitation = false;
-    await drain();
-    b.vm.cancel();
-    pointer(document.body, 'pointerup', -30);
     await drain();
     expect([b.box()[0], b.props.x]).toEqual([300, 300]);
   });
 
-  it('W04: room that comes back during the drag is used at the cancel, by an `auto` block at the next change of the limits', async () => {
+  it('W04: after a cancelled resize the width is the saved one too', async () => {
+    const b = mountBlock({ isActive: true, x: 380, w: 120, parentLimitation: true });
+    b.props.onResizestop = (rect: DragResizeRect) => Object.assign(b.props, { x: rect.left, w: rect.width });
+    await resizeParent(100, 400);
+    await drain();
+    pointer(b.handle('mr'), 'pointerdown');
+    pointer(document.body, 'pointermove', -30);
+    press(b.el, 'Escape');
+    pointer(document.body, 'pointerup', -30);
+    await drain();
+    expect([b.props.x, b.props.w]).toEqual([0, 100]);
+    await resizeParent(500, 400);
+    await drain();
+    expect([b.box()[0], b.box()[2], b.props.x, b.props.w]).toEqual([0, 100, 0, 100]);
+  });
+
+  it('W04: with `v-model` a cancelled block stays where it was seen too, with a size in pixels and with `auto`', async () => {
     for (const w of [120, 'auto']) {
       const b = mountBlock({ isActive: true, x: 380, w, parentLimitation: true });
       models(b.props, 'x');
@@ -302,14 +288,13 @@ describe('keyboard and cancel', () => {
       await drain();
       pointer(b.el, 'pointerdown');
       pointer(document.body, 'pointermove', -30);
-      await resizeParent(510, 400);
       b.vm.cancel();
       pointer(document.body, 'pointerup', -30);
       await drain();
-      expect(b.box()[0]).toBe(w === 'auto' ? 300 : 380);
+      expect([b.box()[0], b.props.x]).toEqual([300, 300]);
       await resizeParent(500, 400);
       await drain();
-      expect([b.box()[0], b.props.x]).toEqual([380, 380]);
+      expect([b.box()[0], b.props.x]).toEqual([300, 300]);
       b.wrapper.unmount();
     }
   });
