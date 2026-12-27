@@ -196,6 +196,33 @@ const groups: Record<string, Sequence> = {
     } finally { b.wrapper.unmount(); }
   },
 
+  'a text that shows x, at the right edge': async (pick, record) => {
+    const area = 119 + pick(20);
+    const updates: number[] = [];
+    const b = mountBlock({ x: 99, w: 'auto', isActive: true, parentLimitation: true, parentW: area });
+    const content = b.el.querySelector<HTMLElement>('.vdr-content')!;
+    let reads = 0;
+    // A digit takes 10 pixels. The limit is for a mistake in the library: it must not hang the test.
+    Object.defineProperty(content, 'offsetWidth', { configurable: true, get: () => (++reads > 40 ? 30 : String(b.props.x).length * 10) });
+    b.props['onUpdate:x'] = (v: number) => { updates.push(v); b.props.x = v; };
+    try {
+      await resizeContent(20, 40);
+      await flush();
+      arrow(b.el, 'ArrowRight');
+      await new Promise((resolve) => setTimeout(resolve));
+      // There is no room for three digits: the block is moved back, and the shorter text does not send it forward again.
+      const x = area < 130 ? area - 30 : 100;
+      const all = area < 130 ? [100, x] : [100];
+      record('area ' + area, [updates, b.box()[0], reads > 40], [all, x, false]);
+      record('one end', b.sent('dragstop').map(([r]) => r), [{ left: x, top: 0, width: x < 100 ? 20 : 30, height: 200 }]);
+      for (let frame = 0; frame < 3; frame++) await resizeContent(20, 40);
+      record('the observer changes nothing', updates, all);
+      b.props.parentW = 200;
+      await flush();
+      record('a larger parent: back to the place that was asked for', [b.props.x, b.box()[0]], [100, 100]);
+    } finally { b.wrapper.unmount(); }
+  },
+
   'a fixed width and a rounded x at the right edge': async (pick, record) => {
     const x = 10 * (1 + pick(15));
     const gap = pick(15);

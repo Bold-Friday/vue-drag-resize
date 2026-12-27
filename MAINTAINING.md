@@ -155,6 +155,7 @@ Values and `v-model`:
 - A number that the owner has refused is not sent again until that side changes, or the block did not need that number for a while. When the refusal makes the limits move another side, that side is sent.
 - `minw`, `minh`, `maxw`, `maxh` and the grid limit the user, not the code. `moveTo()` and `resizeTo()` behave as a change of props and do nothing during a gesture.
 - A block that was moved because the parent got smaller returns when there is room again. Without it a window that opens with an animation from zero height would flatten its blocks.
+- An `auto` block that was moved because its content got larger does not return when the content gets smaller, only when the limits change. The content may depend on the position, for example a text that shows `x`: 100 is one digit longer than 99, does not fit, and the block would go back and forth for ever.
 
 Gestures:
 
@@ -164,8 +165,10 @@ Gestures:
 - Every arrow key is a complete gesture. Escape from the keyboard sends the same three events, so that an application that saves in `dragstop` learns about the return.
 - `pointercancel` ends the gesture where it is. So does a release: it calculates nothing, even if it comes from another point than the last movement.
 - The end event of an arrow key, of Escape and of `cancel()` waits until the owner has answered, usually one tick. These change the block and end the gesture at once, and the owner may refuse the new numbers. If the answer makes the limits move another side, the event waits for the second answer too. After a release there is nothing to wait for: the owner has answered the last movement already.
-- A key that comes before the end event of the previous one is handled on the next tick, so that its step starts from what the owner has accepted. A person cannot press so fast, only code can.
-- Any listener may cancel the gesture or remove the block. In `useDragResize.ts` whatever still changes the block or sends an event after an `emit` checks this first, with `gesture` or `isRemoved`.
+- For an `auto` side this end event measures the content not more than twice: the first time may move the block, and the second one shows what the content has become there.
+- A key that comes before the end event of the previous one is handled on the next tick, so that its step starts from what the owner has accepted. A person cannot press so fast, only code can. If by then a gesture of the pointer has started, something was cancelled, the focus has moved, or `moveTo()` or `resizeTo()` was called, the key is dropped.
+- Everything in `useDragResize.ts` that waits for the next tick goes through `later()`, which checks that the block is still there and that the reason to wait has not gone. Do not call `nextTick()` directly.
+- Any listener may cancel the gesture or remove the block. In `useDragResize.ts` whatever still changes the block or sends an event after an `emit` checks this first, with `gesture` or `isRemoved`. An event may still reach an element that was removed a moment ago, so every entry from the page checks `isGone()`.
 - `touch-action` is not set on the body of an inactive block with `preventActiveBehavior`: it cannot be dragged.
 - The press areas of the handles grow outwards on touch screens. Otherwise a small block could not be grabbed.
 
