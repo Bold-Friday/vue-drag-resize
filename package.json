@@ -63,7 +63,9 @@
     "pretest": "npm run build",
     "test": "vitest run",
     "test:browser": "playwright test",
-    "lint:pkg": "publint --strict && attw --pack . --exclude-entrypoints style.css"
+    "lint:pkg": "publint --strict && attw --pack . --exclude-entrypoints style.css",
+    "demo:dev": "vite demo",
+    "demo:build": "vite build demo"
   },
   "peerDependencies": {
     "vue": "^3.3.0"
