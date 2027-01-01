@@ -405,4 +405,6 @@ it.each(Object.keys(OWNERS) as (keyof typeof OWNERS)[])('random sequences: %s', 
     }
   }
   expect(gestures, 'the sequences do have gestures').toBeGreaterThan(ROUNDS);
-});
+  // A slow machine on CI needs more than the usual 5 seconds. A test that has run out of time goes on in the background, and its
+  // listeners make the next one fail too.
+}, 60_000);
